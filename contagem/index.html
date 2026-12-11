@@ -142,14 +142,14 @@ a{color:var(--blue)}
   <section id="telaInicio" class="entrada" hidden>
     <img src="logo-iberica.png" alt="Ibérica Comércio" width="632" height="260">
     <h1>Contagem de estoque</h1>
-    <p class="mut">Leia a etiqueta, informe quantas embalagens tem e confirme.</p>
+    <p class="mut">Bipe a etiqueta, informe quantas embalagens tem e confirme.</p>
     <div class="card">
       <label for="nome" style="margin-top:0">Seu nome</label>
       <input id="nome" autocomplete="name" maxlength="40" placeholder="Quem está contando">
       <label>Galpão</label>
       <div class="grade2"><button class="escolha" data-galpao="BRÁS">Brás</button><button class="escolha" data-galpao="MOOCA">Mooca</button></div>
-      <button class="prim larga" id="comecar" disabled>Começar contagem de hoje</button>
-      <button class="larga" id="continuar" style="margin-top:10px" hidden></button>
+      <p class="mut" id="cicloInfo" style="margin-top:14px"></p>
+      <button class="prim larga" id="comecar" disabled>Escolha o galpão</button>
     </div>
     <p class="mut" id="estadoInicio"></p>
   </section>
@@ -157,7 +157,7 @@ a{color:var(--blue)}
   <!-- Conferência: por cima da leitura, com as listas -->
   <section id="telaConferencia" hidden>
     <header class="topo">
-      <button id="voltar">‹ Voltar à leitura</button>
+      <button id="voltar">‹ Voltar a bipar</button>
       <div class="t"><b>Conferência</b><span class="mut" id="confContagem"></span></div>
     </header>
     <div class="seg"><button id="abaContado" class="on">Contado</button><button id="abaRecontar">Para recontar</button><button id="abaSistema">Todos × sistema</button></div>
@@ -170,7 +170,13 @@ a{color:var(--blue)}
       <div class="vazia" id="confVazia" hidden></div>
     </div>
     <button class="larga" id="confAtualizar" style="margin-top:12px">Atualizar</button>
-    <p class="mut pe">Toque num produto para ver as leituras, desfazer ou zerar e recontar.<br>A análise completa fica na planilha da contagem<span id="linkPlanilha"></span>. <span id="leitorInfo"></span></p>
+    <div class="card" id="blocoEncerrar" style="margin-top:12px" hidden>
+      <h2>Encerrar a contagem</h2>
+      <p class="mut" id="encerrarInfo">Só quem iniciou pode encerrar. Depois de encerrada, nada mais entra nela; o que for bipado começa outra contagem.</p>
+      <button class="perigo larga" id="encerrar" style="margin-top:8px">Encerrar contagem</button>
+    </div>
+    <button class="prim larga" id="novaContagem" style="margin-top:12px" hidden>Começar outra contagem</button>
+    <p class="mut pe">Toque num produto para ver as bipagens, desfazer ou zerar e recontar.<br>A análise completa fica na planilha da contagem<span id="linkPlanilha"></span>. <span id="leitorInfo"></span></p>
   </section>
 </main>
 
@@ -185,9 +191,9 @@ a{color:var(--blue)}
     <video id="video" playsinline muted autoplay></video>
     <div class="mira"></div>
     <div class="vazio" id="vazio">Toque aqui para abrir a câmera.<br>O celular vai pedir permissão.</div>
-    <div class="dica" id="dica" hidden>Toque e segure aqui para ler o código</div>
+    <div class="dica" id="dica" hidden>Toque e segure aqui para bipar</div>
   </div>
-  <button class="ultima" id="ultima"><i></i><span class="tx"><b id="ultNome">Nenhuma leitura ainda</b><small id="estadoTxt">Carregando…</small></span><span class="q" id="ultQtd"></span></button>
+  <button class="ultima" id="ultima"><i></i><span class="tx"><b id="ultNome">Nenhuma bipagem ainda</b><small id="estadoTxt">Carregando…</small></span><span class="q" id="ultQtd"></span></button>
   <div class="barra"><button id="digitar">Digitar código</button><button id="irConferir">Conferência</button></div>
 </section>
 
@@ -216,7 +222,7 @@ a{color:var(--blue)}
     <div class="pNome" id="dNome"></div>
     <div class="pLinha"><span class="emb" id="dEmb"></span><span class="cod" id="dCod"></span></div>
     <p id="dTotais" style="margin-top:12px"></p>
-    <h2 style="margin-top:14px">Leituras deste celular</h2>
+    <h2 style="margin-top:14px">Bipagens deste celular</h2>
     <ul class="lst" id="dLeituras"></ul>
     <div class="barra" style="margin-top:10px"><button id="dMais">Contar mais</button><button class="perigo" id="dZerar">Zerar e recontar</button></div>
     <p class="mut" id="dZerarInfo"></p>
@@ -250,11 +256,12 @@ a{color:var(--blue)}
   let resumoServidor = [];                 // [produto, descrição, quantidade, leituras, última leitura (ms)]
   let conferencia = null;                  // {hora, itens:[produto, descrição, contado, sistema, diferença, situação, leituras]}
   let aba = 'contado', avisoEstado = '', avisoRede = '';
-  let movimento = {}, fotoMs = 0;          // produtos em movimentação no galpão, pela última foto do sistema
+  let movimento = {}, registroMs = 0, encerradaAqui = false;   // produtos em movimentação no galpão, pelo último registro do sistema
   // situações que a planilha devolve (ver contagem.gs)
   const SIT = { 'RECONTAR': 'recontar', 'CONTAGENS DIFERENTES': 'recontou e deu outro número: contar de novo',
     'DIVERGÊNCIA CONFIRMADA': 'divergência confirmada na recontagem', 'EM MOVIMENTAÇÃO': 'em movimentação: não vale para ajuste',
-    'AGUARDANDO FOTO': 'aguardando a próxima foto do sistema', 'NÃO CADASTRADO': 'sem cadastro' };
+    'AGUARDANDO REGISTRO': 'aguardando o próximo registro do sistema', 'ESTOQUE MUDOU ENTRE AS BIPAGENS': 'o estoque do sistema mudou entre as bipagens: não vale para ajuste',
+    'NÃO CADASTRADO': 'sem cadastro' };
   const paraRecontar = i => i[5] === 'RECONTAR' || i[5] === 'CONTAGENS DIFERENTES';
 
   const nomeDe = (p, reserva) => (produtos[p] && produtos[p][0]) || reserva || 'Produto não cadastrado';
@@ -296,31 +303,65 @@ a{color:var(--blue)}
     window.scrollTo(0, 0);
   }
 
-  let galpaoEscolhido = '';
-  function telaInicio() {
+  // ---------- entrada: o ciclo da contagem é por galpão ----------
+  // "Começar contagem" abre o ciclo; se já houver um aberto no galpão, a pessoa entra nele. Só quem iniciou encerra.
+  let galpaoEscolhido = '', cicloDoGalpao = null, consultaGalpao = 0;
+  const dataHora = ms => { const d = new Date(ms); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const nomeGalpao = g => g === 'BRÁS' ? 'Brás' : 'Mooca';
+  const nomeCiclo = c => nomeGalpao(c.galpao) + ' · ' + c.id.slice(0, 10) + (/ \d+$/.test(c.id) ? ' (' + c.id.match(/(\d+)$/)[1] + 'ª)' : '');
+  function telaInicio(aviso) {
     mostrar('telaInicio');
-    $('nome').value = ler('nome', '');
-    document.querySelectorAll('.escolha').forEach(b => b.classList.toggle('on', b.dataset.galpao === galpaoEscolhido));
-    $('comecar').disabled = !($('nome').value.trim() && galpaoEscolhido);
-    const ant = ler('sessao', null);
-    $('continuar').hidden = !ant;
-    if (ant) $('continuar').textContent = 'Continuar contagem ' + ant.contagem;
+    if (!$('nome').value) $('nome').value = ler('nome', '');
+    if (aviso !== undefined) $('estadoInicio').textContent = aviso;
+    desenharInicio();
   }
-  document.querySelectorAll('.escolha').forEach(b => b.addEventListener('click', () => { galpaoEscolhido = b.dataset.galpao; telaInicio(); }));
-  $('nome').addEventListener('input', () => { guardar('nome', $('nome').value); $('comecar').disabled = !($('nome').value.trim() && galpaoEscolhido); });
-  $('comecar').addEventListener('click', () => {
-    sessao = { contagem: hoje() + ' ' + galpaoEscolhido, galpao: galpaoEscolhido, operador: $('nome').value.trim().toUpperCase() };
-    guardar('sessao', sessao); abrirContagem();
+  function desenharInicio() {
+    document.querySelectorAll('.escolha').forEach(b => b.classList.toggle('on', b.dataset.galpao === galpaoEscolhido));
+    const temNome = !!$('nome').value.trim();
+    if (!galpaoEscolhido) { $('cicloInfo').textContent = ''; $('comecar').textContent = 'Escolha o galpão'; $('comecar').disabled = true; return; }
+    if (cicloDoGalpao === 'carregando') { $('cicloInfo').textContent = 'Vendo se há contagem aberta no ' + nomeGalpao(galpaoEscolhido) + '…'; $('comecar').disabled = true; return; }
+    if (cicloDoGalpao && cicloDoGalpao.id) {
+      $('cicloInfo').textContent = 'Há uma contagem aberta no ' + nomeGalpao(galpaoEscolhido) + ', iniciada por ' + cicloDoGalpao.responsavel + ' em ' + dataHora(cicloDoGalpao.inicio) + '. Você vai bipar nela.';
+      $('comecar').textContent = 'Entrar na contagem';
+    } else {
+      $('cicloInfo').textContent = 'Nenhuma contagem aberta no ' + nomeGalpao(galpaoEscolhido) + '. Você vai iniciar uma e será o responsável por encerrá-la.';
+      $('comecar').textContent = 'Começar contagem';
+    }
+    $('comecar').disabled = !temNome;
+  }
+  async function consultarGalpao() {
+    const n = ++consultaGalpao; cicloDoGalpao = 'carregando'; desenharInicio();
+    try { const j = await pedir('aberta', { galpao: galpaoEscolhido }); if (n === consultaGalpao) cicloDoGalpao = j.contagem; }
+    catch (e) { if (n === consultaGalpao) { cicloDoGalpao = null; $('estadoInicio').textContent = 'Sem conexão com a planilha: ' + e.message; } }
+    if (n === consultaGalpao) desenharInicio();
+  }
+  document.querySelectorAll('.escolha').forEach(b => b.addEventListener('click', () => { galpaoEscolhido = b.dataset.galpao; consultarGalpao(); }));
+  $('nome').addEventListener('input', () => { guardar('nome', $('nome').value); desenharInicio(); });
+  $('comecar').addEventListener('click', async () => {
+    const operador = $('nome').value.trim().toUpperCase();
+    $('comecar').disabled = true; $('estadoInicio').textContent = '';
+    try {
+      const j = await enviar({ acao: 'abrir', galpao: galpaoEscolhido, operador: operador });
+      const c = j.contagem;
+      sessao = { contagem: c.id, galpao: c.galpao, operador: operador, responsavel: c.responsavel, inicio: c.inicio };
+      guardar('sessao', sessao); abrirContagem();
+    } catch (e) { $('estadoInicio').textContent = 'Não deu para começar: ' + e.message; desenharInicio(); }
   });
-  $('continuar').addEventListener('click', () => { sessao = ler('sessao', null); if (sessao) abrirContagem(); });
-  $('sair').addEventListener('click', () => { pararCamera(); telaInicio(); });
+  $('sair').addEventListener('click', () => { pararCamera(); galpaoEscolhido = ''; cicloDoGalpao = null; telaInicio(''); });
+  // a contagem foi encerrada (por quem iniciou ou pela planilha): volta para a entrada
+  function contagemEncerrada(c, extra) {
+    pararCamera(); sessao = null; guardar('sessao', null);
+    galpaoEscolhido = ''; cicloDoGalpao = null;
+    telaInicio('A contagem ' + (c ? nomeCiclo(c) : '') + ' foi encerrada' + (c && c.encerradaPor ? ' por ' + c.encerradaPor : '') + '.' + (extra || '') + ' Para continuar bipando, comece outra.');
+  }
 
   function abrirContagem() {
     mostrar('telaContagem');
-    $('tituloContagem').textContent = galpaoNome() + ' · ' + sessao.contagem.slice(0, 10);
-    $('quem').textContent = sessao.operador;
+    $('tituloContagem').textContent = nomeCiclo({ id: sessao.contagem, galpao: sessao.galpao });
+    $('quem').textContent = sessao.responsavel === sessao.operador ? 'Iniciada por você · ' + sessao.operador
+      : 'Iniciada por ' + sessao.responsavel + ' · você: ' + sessao.operador;
     leituras = ler('leituras.' + sessao.contagem, []);
-    resumoServidor = []; conferencia = null; movimento = {}; fotoMs = 0;
+    resumoServidor = []; conferencia = null; movimento = {}; registroMs = 0; encerradaAqui = false;
     desenharLeitura(); atualizarResumo();
   }
 
@@ -362,14 +403,14 @@ a{color:var(--blue)}
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden && rodando) pararCamera(); });
 
-  function soltar() { segurando = false; cam.classList.remove('lendo'); $('dica').textContent = 'Toque e segure aqui para ler o código'; }
+  function soltar() { segurando = false; cam.classList.remove('lendo'); $('dica').textContent = 'Toque e segure aqui para bipar'; }
   cam.addEventListener('click', () => { if (!rodando) abrirCamera(); });
   cam.addEventListener('pointerdown', ev => {
     if (!rodando) return;
     ev.preventDefault();
     try { cam.setPointerCapture(ev.pointerId); } catch (e) {}
     try { audio.resume(); } catch (e) {}
-    segurando = true; cam.classList.add('lendo'); $('dica').textContent = 'Lendo…';
+    segurando = true; cam.classList.add('lendo'); $('dica').textContent = 'Bipando…';
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cam.addEventListener(n, soltar));
   cam.addEventListener('contextmenu', ev => ev.preventDefault());
@@ -399,7 +440,7 @@ a{color:var(--blue)}
   function lido(texto) {
     const i = window.interpretarCodigo(texto);
     soltar();
-    if (!i.valido) { retorno('erro'); avisar('Código fora do padrão da etiqueta: ' + i.bruto); return; }
+    if (!i.valido) { retorno('erro'); avisar('Código bipado fora do padrão da etiqueta: ' + i.bruto); return; }
     retorno(produtos[i.produto] ? 'ok' : 'erro');
     focarAoSoltar = true;                   // o dedo ainda está na tela: o teclado abre quando ele sair
     abrirQuantidade({ lido: i.bruto, produto: i.produto, lote: i.lote });
@@ -432,7 +473,7 @@ a{color:var(--blue)}
     $('pCod').textContent = 'código ' + item.produto.slice(1) + (item.lote ? ' · lote ' + item.lote : '');
     $('pAviso').textContent = !p ? 'Código fora do cadastro. Confira a etiqueta. Dá para gravar; a planilha marca como não cadastrado.' :
       (movimento[item.produto] ? 'Em movimentação (' + movimento[item.produto] + '). Conte com cuidado: parte pode já ter saído da prateleira. ' : '') +
-      (p[3] ? 'Produto desativado no cadastro. ' : '') + (ja ? 'Já contado nesta contagem: ' + fmt(ja) + ' emb. Esta leitura soma.' : '');
+      (p[3] ? 'Produto desativado no cadastro. ' : '') + (ja ? 'Já contado nesta contagem: ' + fmt(ja) + ' emb. Esta bipagem soma.' : '');
     $('blocoCod').hidden = true; $('blocoQtd').hidden = false;
     $('detalhe').hidden = true; $('painel').hidden = false; abertoEm = Date.now(); validarOk();
     if (!focarAoSoltar) inQtd.focus();
@@ -468,13 +509,18 @@ a{color:var(--blue)}
       try {
         const d = Object.assign({}, item); delete d.hora; delete d.situacao; delete d.ts;
         const resp = await enviar(d);
-        if (resp.foto) pedirFoto();           // a planilha avisou que está na hora de uma foto do sistema
+        if (resp.registro) pedirRegistro();   // a planilha avisou que está na hora de atualizar o registro do sistema
         fila.shift(); guardar('fila', fila); mudou = true;
         const l = leituras.find(x => x.id === item.id);
         if (item.acao === 'registrar') { somarNoResumo(item.produto, item.descricao, item.quantidade, 1, item.ts); if (l && l.situacao === 'pendente') l.situacao = 'enviada'; }
         if (item.acao === 'cancelar' && l) l.situacao = 'cancelada';
         salvarLeituras();
       } catch (e) {
+        if (/encerrada/i.test(e.message)) {                              // a contagem foi encerrada: nada mais entra nela
+          fila = fila.filter(x => x.contagem !== item.contagem); guardar('fila', fila);
+          leituras.forEach(x => { if (x.situacao === 'pendente') x.situacao = 'não gravada: contagem encerrada'; }); salvarLeituras();
+          contagemEncerrada(sessao ? { id: sessao.contagem, galpao: sessao.galpao } : null, ' O que foi bipado depois disso não entrou nela.'); return;
+        }
         if (/inválid|não encontrada|desconhecida/i.test(e.message)) {     // erro de dado: não adianta repetir
           fila.shift(); guardar('fila', fila);
           const l = leituras.find(x => x.id === item.id); if (l) l.situacao = 'erro: ' + e.message;
@@ -513,22 +559,23 @@ a{color:var(--blue)}
   async function atualizarResumo() {
     if (!sessao) return;
     try {
-      const j = await pedir('resumo', { contagem: sessao.contagem, foto: fotoMs });
+      const j = await pedir('resumo', { contagem: sessao.contagem, registro: registroMs });
+      if (j.contagem && j.contagem.situacao !== 'ABERTA' && !encerradaAqui) { contagemEncerrada(j.contagem); return; }
       resumoServidor = j.resumo; avisoRede = '';
-      if (j.mov) { movimento = {}; j.mov.forEach(m => { movimento[m[0]] = m[1]; }); fotoMs = j.ultimaFoto || 0; }
-      if (j.foto) pedirFoto();
+      if (j.mov) { movimento = {}; j.mov.forEach(m => { movimento[m[0]] = m[1]; }); registroMs = j.ultimoRegistro || 0; }
+      if (j.registro) pedirRegistro();
     } catch (e) { avisoRede = 'Sem conexão com a planilha agora.'; }
     desenharLeitura(); if (!$('telaConferencia').hidden) desenharConferencia();
   }
 
-  // Foto do sistema: quem tira é a planilha (lê o centro de operações e o estoque descentralizado). O celular só
-  // avisa que está na hora; a leitura não espera por ela. Depois da foto, busca a lista de produtos em movimentação.
-  let fotografando = false;
-  async function pedirFoto() {
-    if (fotografando) return;
-    fotografando = true;
-    try { await enviar({ acao: 'foto' }); await atualizarResumo(); } catch (e) {}
-    fotografando = false;
+  // Registro do sistema: quem atualiza é a planilha (lê o centro de operações e o estoque descentralizado). O celular
+  // só avisa que está na hora; a bipagem não espera por ele. Depois, busca a lista de produtos em movimentação.
+  let registrando = false;
+  async function pedirRegistro() {
+    if (registrando) return;
+    registrando = true;
+    try { await enviar({ acao: 'registro' }); await atualizarResumo(); } catch (e) {}
+    registrando = false;
   }
 
   // faixa da última leitura + estado, na tela de leitura
@@ -537,24 +584,45 @@ a{color:var(--blue)}
     if (!sessao) return;
     const linhas = linhasContado(), minha = leituras.find(l => l.situacao !== 'cancelada' && l.situacao !== 'cancelando');
     $('irConferir').textContent = 'Conferência' + (linhas.length ? ' (' + linhas.length + ')' : '');
-    $('ultNome').textContent = minha ? nomeDe(minha.produto, minha.descricao) : 'Nenhuma leitura ainda';
+    $('ultNome').textContent = minha ? nomeDe(minha.produto, minha.descricao) : 'Nenhuma bipagem ainda';
     $('ultQtd').textContent = minha ? fmt(minha.quantidade) + ' emb.' : '';
     $('ultima').dataset.p = minha ? minha.produto : '';
-    const alerta = avisoEstado || (fila.length ? fila.length + (fila.length > 1 ? ' leituras aguardando' : ' leitura aguardando') + ' envio…' : '') || avisoRede;
+    const alerta = avisoEstado || (fila.length ? fila.length + (fila.length > 1 ? ' bipagens aguardando' : ' bipagem aguardando') + ' envio…' : '') || avisoRede;
     $('ultima').classList.toggle('alerta', !!alerta);
-    $('estadoTxt').textContent = alerta || (minha ? 'Última leitura · gravada na planilha' : rodando ? 'Toque e segure na câmera para ler' : 'Toque na câmera para começar');
+    $('estadoTxt').textContent = alerta || (minha ? 'Última bipagem · gravada na planilha' : rodando ? 'Toque e segure na câmera para bipar' : 'Toque na câmera para começar');
   }
   $('ultima').addEventListener('click', () => { if ($('ultima').dataset.p) abrirDetalhe($('ultima').dataset.p); });
 
   // ---------- conferência: por cima da leitura, com as listas (ali não se lê código) ----------
   $('irConferir').addEventListener('click', () => { history.pushState({ conf: 1 }, ''); abrirConferencia(); });
-  $('voltar').addEventListener('click', () => history.back());
-  window.addEventListener('popstate', () => { if (!$('telaConferencia').hidden) { $('detalhe').hidden = true; mostrar('telaContagem'); desenharLeitura(); } });
+  $('voltar').addEventListener('click', () => { if (encerradaAqui) contagemEncerrada(sessaoEncerrada); else history.back(); });
+  window.addEventListener('popstate', () => {
+    if ($('telaConferencia').hidden) return;
+    if (encerradaAqui) { contagemEncerrada(sessaoEncerrada); return; }
+    $('detalhe').hidden = true; mostrar('telaContagem'); desenharLeitura();
+  });
   function abrirConferencia() {
     soltar(); mostrar('telaConferencia');
-    $('confContagem').textContent = galpaoNome() + ' · ' + sessao.contagem.slice(0, 10);
+    $('confContagem').textContent = nomeCiclo({ id: sessao.contagem, galpao: sessao.galpao }) + ' · iniciada por ' + (sessao.responsavel === sessao.operador ? 'você' : sessao.responsavel);
+    $('blocoEncerrar').hidden = sessao.responsavel !== sessao.operador; $('novaContagem').hidden = true;
+    $('encerrar').textContent = 'Encerrar contagem'; $('encerrar').dataset.conf = ''; $('encerrar').disabled = false;
     aba = 'contado'; desenharConferencia(); atualizarResumo();
   }
+  let sessaoEncerrada = null;
+  $('encerrar').addEventListener('click', async () => {
+    const b = $('encerrar');
+    if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Confirmar: encerrar a contagem'; $('encerrarInfo').textContent = 'Depois de encerrada, nada mais entra nela, de nenhum celular. A planilha faz a comparação final (pode levar até um minuto).'; return; }
+    b.disabled = true; b.textContent = 'Encerrando e conferindo…';
+    try {
+      await enviarFila();
+      const j = await enviar({ acao: 'encerrar', contagem: sessao.contagem, operador: sessao.operador });
+      encerradaAqui = true; sessaoEncerrada = j.contagem; pararCamera();
+      $('blocoEncerrar').hidden = true; $('novaContagem').hidden = false;
+      $('confContagem').textContent = nomeCiclo(j.contagem) + ' · encerrada';
+      aba = 'sistema'; conferencia = null; carregarConferencia();
+    } catch (e) { b.disabled = false; b.dataset.conf = ''; b.textContent = 'Encerrar contagem'; $('encerrarInfo').textContent = 'Não deu para encerrar: ' + e.message; }
+  });
+  $('novaContagem').addEventListener('click', () => contagemEncerrada(sessaoEncerrada));
   let carregandoConf = false;
   async function carregarConferencia() {
     carregandoConf = true; desenharConferencia();
@@ -577,22 +645,22 @@ a{color:var(--blue)}
     if (aba === 'contado') {
       $('confCab').innerHTML = '<tr><th>Produto</th><th class="n w-q">Emb.</th></tr>';
       const total = contado.reduce((a, l) => a + l.q, 0);
-      info = contado.length ? contado.length + (contado.length > 1 ? ' produtos · ' : ' produto · ') + fmt(total) + ' embalagens, de todos os celulares. A leitura mais recente fica em cima.' : '';
+      info = contado.length ? contado.length + (contado.length > 1 ? ' produtos · ' : ' produto · ') + fmt(total) + ' embalagens, de todos os celulares. A bipagem mais recente fica em cima.' : '';
       vazia = 'Nada contado ainda nesta contagem.';
       linhas = contado.map(l => '<tr data-p="' + esc(l.p) + '"><td><span class="nome">' + esc(nomeDe(l.p, l.d)) + '</span><small>' +
-        (embDe(l.p) ? 'emb. ' + esc(embDe(l.p)) + ' · ' : 'código ' + esc(l.p.slice(1)) + ' · sem cadastro · ') + l.n + (l.n > 1 ? ' leituras' : ' leitura') +
+        (embDe(l.p) ? 'emb. ' + esc(embDe(l.p)) + ' · ' : 'código ' + esc(l.p.slice(1)) + ' · sem cadastro · ') + l.n + (l.n > 1 ? ' bipagens' : ' bipagem') +
         (l.pend ? ' · <span class="pend">enviando</span>' : '') + '</small></td><td class="n">' + fmt(l.q) + '</td></tr>').join('');
     } else {
       $('confCab').innerHTML = '<tr><th>Produto</th><th class="n w-c">Cont.</th><th class="n w-c">Sist.</th><th class="n w-q">Dif.</th></tr>';
-      if (carregandoConf || !conferencia) info = 'Conferindo o sistema (estoque, pedidos em separação, produções e transferências)… pode levar até um minuto.';
+      if (carregandoConf || !conferencia) info = 'Atualizando o registro do sistema (estoque, pedidos em separação, produções e transferências)… pode levar até um minuto.';
       else if (conferencia.erro) info = 'Não deu para comparar agora: ' + conferencia.erro;
       else {
-        info = 'Última foto do sistema: ' + (conferencia.hora || 'ainda não há') + '. Em embalagens. Produto em movimentação não entra em "Para recontar": conte de novo quando o estoque estiver parado.';
+        info = 'Último registro do sistema: ' + (conferencia.hora || 'ainda não há') + '. Em embalagens. Cada produto é comparado no momento das suas bipagens. Produto em movimentação não entra em "Para recontar": conte de novo com o estoque parado.';
         const lista = aba === 'recontar' ? conferencia.itens.filter(paraRecontar) : conferencia.itens;
         vazia = !conferencia.itens.length ? 'Nada contado ainda nesta contagem.' : aba === 'recontar' ? 'Nada para recontar agora.' : '';
         linhas = lista.map(i => {
           const nc = i[5] === 'NÃO CADASTRADO', ok = i[5] === 'OK';
-          const cor = ok ? ' ok' : i[5] === 'EM MOVIMENTAÇÃO' || i[5] === 'AGUARDANDO FOTO' ? ' mov' : i[5] === 'DIVERGÊNCIA CONFIRMADA' ? ' conf' : '';
+          const cor = ok ? ' ok' : i[5] === 'EM MOVIMENTAÇÃO' || i[5] === 'AGUARDANDO REGISTRO' || i[5] === 'ESTOQUE MUDOU ENTRE AS BIPAGENS' ? ' mov' : i[5] === 'DIVERGÊNCIA CONFIRMADA' ? ' conf' : '';
           const dif = nc ? '–' : '<span class="dif' + cor + '">' + (Math.abs(i[4]) < 0.005 ? '0' : (i[4] > 0 ? '+' : '') + fmt(i[4])) + '</span>';
           return '<tr data-p="' + esc(i[0]) + '"><td><span class="nome">' + esc(nomeDe(i[0], i[1])) + '</span><small>' +
             (embDe(i[0]) ? 'emb. ' + esc(embDe(i[0])) : 'código ' + esc(i[0].slice(1))) + (SIT[i[5]] ? ' · <b>' + esc(SIT[i[5]]) + '</b>' : '') + '</small></td>' +
@@ -626,7 +694,7 @@ a{color:var(--blue)}
       return '<li class="' + (fora ? 'risco' : '') + '"><span>' + esc(x.hora) + ' · <b>' + fmt(x.quantidade) + ' emb.</b> · ' +
         esc(x.situacao === 'enviada' ? 'gravada' : x.situacao === 'pendente' ? 'enviando' : x.situacao) + '</span>' +
         (fora || /^erro/.test(x.situacao) ? '' : '<button data-id="' + esc(x.id) + '">Desfazer</button>') + '</li>';
-    }).join('') : '<li><span class="mut">Nenhuma leitura deste produto neste celular.</span></li>';
+    }).join('') : '<li><span class="mut">Nenhuma bipagem deste produto neste celular.</span></li>';
     $('dZerar').textContent = 'Zerar e recontar'; $('dZerar').dataset.conf = ''; $('dZerar').disabled = !l;
     $('dZerarInfo').textContent = '';
     $('detalhe').hidden = false;
@@ -647,7 +715,7 @@ a{color:var(--blue)}
     const b = $('dZerar');
     if (b.dataset.conf !== '1') {
       b.dataset.conf = '1'; b.textContent = 'Confirmar: zerar';
-      $('dZerarInfo').textContent = 'Cancela todas as leituras deste produto nesta contagem, de todos os celulares. Depois é só contar de novo.';
+      $('dZerarInfo').textContent = 'Cancela todas as bipagens deste produto nesta contagem, de todos os celulares. Depois é só contar de novo.';
       return;
     }
     b.disabled = true; $('dZerarInfo').textContent = 'Zerando…';
@@ -667,7 +735,13 @@ a{color:var(--blue)}
     if (!CHAVE || !SERVICO) { mostrar('telaSemChave'); return; }
     const leitor = await window.prepararLeitor();
     $('leitorInfo').textContent = 'Leitor: ' + leitor + '.';
-    if (sessao && sessao.contagem.indexOf(hoje()) === 0) abrirContagem(); else telaInicio();
+    if (sessao && sessao.contagem) {
+      try {
+        const j = await pedir('aberta', { galpao: sessao.galpao });
+        if (j.contagem && j.contagem.id === sessao.contagem) { sessao.responsavel = j.contagem.responsavel; guardar('sessao', sessao); abrirContagem(); }
+        else { sessao = null; guardar('sessao', null); telaInicio('A contagem que estava aberta neste celular foi encerrada.'); }
+      } catch (e) { abrirContagem(); }
+    } else telaInicio();
     avisar('Carregando o cadastro de produtos…');
     try {
       await carregarProdutos();
@@ -675,7 +749,7 @@ a{color:var(--blue)}
       if (j.planilha) $('linkPlanilha').innerHTML = ' (<a href="' + esc(j.planilha) + '">abrir</a>)';
       avisar(''); $('estadoInicio').textContent = '';
     } catch (e) {
-      avisar('Sem conexão com a planilha. As leituras ficam no celular e são enviadas quando voltar.');
+      avisar('Sem conexão com a planilha. As bipagens ficam no celular e são enviadas quando voltar.');
       $('estadoInicio').textContent = 'Sem conexão com a planilha: ' + e.message;
     }
     enviarFila();
