@@ -99,6 +99,8 @@ tbody tr:active{background:var(--line2)}
 .w-q{width:64px}.w-c{width:52px}
 .dif{display:inline-block;padding:2px 7px;border-radius:8px;background:var(--yel-bg);color:var(--yel-tx)}
 .dif.ok{background:var(--green-bg);color:var(--green-tx)}
+.dif.mov{background:#e3ecfb;color:#1d4f9c}
+.dif.conf{background:var(--red-bg);color:var(--red)}
 .pend{color:var(--yel-tx)}
 .vazia{padding:14px 4px;color:var(--mut);font-size:14px}
 .pe{margin-top:18px;text-align:center}
@@ -248,6 +250,12 @@ a{color:var(--blue)}
   let resumoServidor = [];                 // [produto, descrição, quantidade, leituras, última leitura (ms)]
   let conferencia = null;                  // {hora, itens:[produto, descrição, contado, sistema, diferença, situação, leituras]}
   let aba = 'contado', avisoEstado = '', avisoRede = '';
+  let movimento = {}, fotoMs = 0;          // produtos em movimentação no galpão, pela última foto do sistema
+  // situações que a planilha devolve (ver contagem.gs)
+  const SIT = { 'RECONTAR': 'recontar', 'CONTAGENS DIFERENTES': 'recontou e deu outro número: contar de novo',
+    'DIVERGÊNCIA CONFIRMADA': 'divergência confirmada na recontagem', 'EM MOVIMENTAÇÃO': 'em movimentação: não vale para ajuste',
+    'AGUARDANDO FOTO': 'aguardando a próxima foto do sistema', 'NÃO CADASTRADO': 'sem cadastro' };
+  const paraRecontar = i => i[5] === 'RECONTAR' || i[5] === 'CONTAGENS DIFERENTES';
 
   const nomeDe = (p, reserva) => (produtos[p] && produtos[p][0]) || reserva || 'Produto não cadastrado';
   function embDe(p) {
@@ -312,7 +320,7 @@ a{color:var(--blue)}
     $('tituloContagem').textContent = galpaoNome() + ' · ' + sessao.contagem.slice(0, 10);
     $('quem').textContent = sessao.operador;
     leituras = ler('leituras.' + sessao.contagem, []);
-    resumoServidor = []; conferencia = null;
+    resumoServidor = []; conferencia = null; movimento = {}; fotoMs = 0;
     desenharLeitura(); atualizarResumo();
   }
 
@@ -423,6 +431,7 @@ a{color:var(--blue)}
     $('pEmb').hidden = !p; $('pEmb').textContent = p ? 'Embalagem de ' + embDe(item.produto) : '';
     $('pCod').textContent = 'código ' + item.produto.slice(1) + (item.lote ? ' · lote ' + item.lote : '');
     $('pAviso').textContent = !p ? 'Código fora do cadastro. Confira a etiqueta. Dá para gravar; a planilha marca como não cadastrado.' :
+      (movimento[item.produto] ? 'Em movimentação (' + movimento[item.produto] + '). Conte com cuidado: parte pode já ter saído da prateleira. ' : '') +
       (p[3] ? 'Produto desativado no cadastro. ' : '') + (ja ? 'Já contado nesta contagem: ' + fmt(ja) + ' emb. Esta leitura soma.' : '');
     $('blocoCod').hidden = true; $('blocoQtd').hidden = false;
     $('detalhe').hidden = true; $('painel').hidden = false; abertoEm = Date.now(); validarOk();
@@ -458,7 +467,8 @@ a{color:var(--blue)}
       const item = fila[0];
       try {
         const d = Object.assign({}, item); delete d.hora; delete d.situacao; delete d.ts;
-        await enviar(d);
+        const resp = await enviar(d);
+        if (resp.foto) pedirFoto();           // a planilha avisou que está na hora de uma foto do sistema
         fila.shift(); guardar('fila', fila); mudou = true;
         const l = leituras.find(x => x.id === item.id);
         if (item.acao === 'registrar') { somarNoResumo(item.produto, item.descricao, item.quantidade, 1, item.ts); if (l && l.situacao === 'pendente') l.situacao = 'enviada'; }
@@ -502,9 +512,23 @@ a{color:var(--blue)}
   function totalDoProduto(p) { const l = linhasContado().find(x => x.p === p); return l ? l.q : 0; }
   async function atualizarResumo() {
     if (!sessao) return;
-    try { resumoServidor = (await pedir('resumo', { contagem: sessao.contagem })).resumo; avisoRede = ''; }
-    catch (e) { avisoRede = 'Sem conexão com a planilha agora.'; }
+    try {
+      const j = await pedir('resumo', { contagem: sessao.contagem, foto: fotoMs });
+      resumoServidor = j.resumo; avisoRede = '';
+      if (j.mov) { movimento = {}; j.mov.forEach(m => { movimento[m[0]] = m[1]; }); fotoMs = j.ultimaFoto || 0; }
+      if (j.foto) pedirFoto();
+    } catch (e) { avisoRede = 'Sem conexão com a planilha agora.'; }
     desenharLeitura(); if (!$('telaConferencia').hidden) desenharConferencia();
+  }
+
+  // Foto do sistema: quem tira é a planilha (lê o centro de operações e o estoque descentralizado). O celular só
+  // avisa que está na hora; a leitura não espera por ela. Depois da foto, busca a lista de produtos em movimentação.
+  let fotografando = false;
+  async function pedirFoto() {
+    if (fotografando) return;
+    fotografando = true;
+    try { await enviar({ acao: 'foto' }); await atualizarResumo(); } catch (e) {}
+    fotografando = false;
   }
 
   // faixa da última leitura + estado, na tela de leitura
@@ -548,7 +572,7 @@ a{color:var(--blue)}
     ['Contado', 'Recontar', 'Sistema'].forEach(n => $('aba' + n).classList.toggle('on', aba === n.toLowerCase()));
     const contado = linhasContado();
     $('abaContado').textContent = 'Contado (' + contado.length + ')';
-    $('abaRecontar').textContent = 'Para recontar' + (conferencia && !conferencia.erro ? ' (' + conferencia.itens.filter(i => i[5] !== 'OK').length + ')' : '');
+    $('abaRecontar').textContent = 'Para recontar' + (conferencia && !conferencia.erro ? ' (' + conferencia.itens.filter(paraRecontar).length + ')' : '');
     let linhas = '', info = '', vazia = '';
     if (aba === 'contado') {
       $('confCab').innerHTML = '<tr><th>Produto</th><th class="n w-q">Emb.</th></tr>';
@@ -560,17 +584,18 @@ a{color:var(--blue)}
         (l.pend ? ' · <span class="pend">enviando</span>' : '') + '</small></td><td class="n">' + fmt(l.q) + '</td></tr>').join('');
     } else {
       $('confCab').innerHTML = '<tr><th>Produto</th><th class="n w-c">Cont.</th><th class="n w-c">Sist.</th><th class="n w-q">Dif.</th></tr>';
-      if (carregandoConf || !conferencia) info = 'Comparando com o estoque do sistema… leva uns 10 segundos.';
+      if (carregandoConf || !conferencia) info = 'Conferindo o sistema (estoque, pedidos em separação, produções e transferências)… pode levar meio minuto.';
       else if (conferencia.erro) info = 'Não deu para comparar agora: ' + conferencia.erro;
       else {
-        info = 'Estoque do sistema calculado em ' + (conferencia.hora || '?') + '. O que entrou ou saiu depois disso aparece como diferença. Em embalagens.';
-        const lista = aba === 'recontar' ? conferencia.itens.filter(i => i[5] !== 'OK') : conferencia.itens;
-        vazia = !conferencia.itens.length ? 'Nada contado ainda nesta contagem.' : 'Tudo o que foi contado bate com o sistema.';
+        info = 'Última foto do sistema: ' + (conferencia.hora || 'ainda não há') + '. Em embalagens. Produto em movimentação não entra em "Para recontar": conte de novo quando o estoque estiver parado.';
+        const lista = aba === 'recontar' ? conferencia.itens.filter(paraRecontar) : conferencia.itens;
+        vazia = !conferencia.itens.length ? 'Nada contado ainda nesta contagem.' : aba === 'recontar' ? 'Nada para recontar agora.' : '';
         linhas = lista.map(i => {
           const nc = i[5] === 'NÃO CADASTRADO', ok = i[5] === 'OK';
-          const dif = nc ? '–' : '<span class="dif' + (ok ? ' ok' : '') + '">' + (ok ? '0' : (i[4] > 0 ? '+' : '') + fmt(i[4])) + '</span>';
+          const cor = ok ? ' ok' : i[5] === 'EM MOVIMENTAÇÃO' || i[5] === 'AGUARDANDO FOTO' ? ' mov' : i[5] === 'DIVERGÊNCIA CONFIRMADA' ? ' conf' : '';
+          const dif = nc ? '–' : '<span class="dif' + cor + '">' + (Math.abs(i[4]) < 0.005 ? '0' : (i[4] > 0 ? '+' : '') + fmt(i[4])) + '</span>';
           return '<tr data-p="' + esc(i[0]) + '"><td><span class="nome">' + esc(nomeDe(i[0], i[1])) + '</span><small>' +
-            (embDe(i[0]) ? 'emb. ' + esc(embDe(i[0])) : 'código ' + esc(i[0].slice(1)) + ' · sem cadastro') + '</small></td>' +
+            (embDe(i[0]) ? 'emb. ' + esc(embDe(i[0])) : 'código ' + esc(i[0].slice(1))) + (SIT[i[5]] ? ' · <b>' + esc(SIT[i[5]]) + '</b>' : '') + '</small></td>' +
             '<td class="n">' + fmt(i[2]) + '</td><td class="n">' + (nc ? '–' : fmt(i[3])) + '</td><td class="n">' + dif + '</td></tr>';
         }).join('');
       }
@@ -590,8 +615,11 @@ a{color:var(--blue)}
     $('dNome').textContent = nomeDe(p, (l && l.d) || (c && c[1]));
     $('dEmb').hidden = !embDe(p); $('dEmb').textContent = embDe(p) ? 'Embalagem de ' + embDe(p) : '';
     $('dCod').textContent = 'código ' + p.slice(1);
+    const naConf = c && aba !== 'contado' && !$('telaConferencia').hidden;
     $('dTotais').innerHTML = 'Contado nesta contagem: <b>' + fmt(l ? l.q : 0) + ' emb.</b>' +
-      (c && c[5] !== 'NÃO CADASTRADO' && aba !== 'contado' && !$('telaConferencia').hidden ? ' · no sistema: <b>' + fmt(c[3]) + '</b>' : '');
+      (naConf && c[5] !== 'NÃO CADASTRADO' ? ' · no sistema: <b>' + fmt(c[3]) + '</b>' : '') +
+      (naConf && SIT[c[5]] ? '<br><span class="pend">' + esc(SIT[c[5]].charAt(0).toUpperCase() + SIT[c[5]].slice(1)) + '.' + (c[7] ? ' ' + esc(c[7]) + '.' : '') + '</span>' :
+        movimento[p] ? '<br><span class="pend">Em movimentação: ' + esc(movimento[p]) + '.</span>' : '');
     const minhas = leituras.filter(x => x.produto === p);
     $('dLeituras').innerHTML = minhas.length ? minhas.map(x => {
       const fora = x.situacao === 'cancelada' || x.situacao === 'cancelando';
