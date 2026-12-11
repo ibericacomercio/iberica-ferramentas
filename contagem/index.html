@@ -584,7 +584,7 @@ a{color:var(--blue)}
         (l.pend ? ' · <span class="pend">enviando</span>' : '') + '</small></td><td class="n">' + fmt(l.q) + '</td></tr>').join('');
     } else {
       $('confCab').innerHTML = '<tr><th>Produto</th><th class="n w-c">Cont.</th><th class="n w-c">Sist.</th><th class="n w-q">Dif.</th></tr>';
-      if (carregandoConf || !conferencia) info = 'Conferindo o sistema (estoque, pedidos em separação, produções e transferências)… pode levar meio minuto.';
+      if (carregandoConf || !conferencia) info = 'Conferindo o sistema (estoque, pedidos em separação, produções e transferências)… pode levar até um minuto.';
       else if (conferencia.erro) info = 'Não deu para comparar agora: ' + conferencia.erro;
       else {
         info = 'Última foto do sistema: ' + (conferencia.hora || 'ainda não há') + '. Em embalagens. Produto em movimentação não entra em "Para recontar": conte de novo quando o estoque estiver parado.';
