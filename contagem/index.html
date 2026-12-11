@@ -125,7 +125,6 @@ tbody tr:active{background:var(--line2)}
 .perigo{color:var(--red);border-color:#f0c9c6}
 .erro{color:var(--red)}
 a{color:var(--blue)}
-#vib{position:fixed;left:-200px;top:-200px;opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -222,7 +221,6 @@ a{color:var(--blue)}
     <button class="larga" id="dFechar" style="margin-top:6px">Fechar</button>
   </div>
 </div>
-<label id="vib" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="leitura.js"></script>
@@ -324,15 +322,36 @@ a{color:var(--blue)}
     try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = freq; g.gain.value = 0.16;
       o.connect(g); g.connect(audio.destination); o.start(audio.currentTime + inicio); o.stop(audio.currentTime + inicio + dur); } catch (e) {}
   }
-  function retorno(tipo) {                  // 'ok' ou 'erro'
+  // Vibração. Android: navigator.vibrate, na hora. iPhone: o Safari não tem vibração para páginas; o que existe é o
+  // "tique" do interruptor do sistema, que só dispara DENTRO de um toque do usuário e tem força fixa. Por isso, depois
+  // de uma leitura pela câmera, a vibração do iPhone sai quando o dedo deixa a tela (vibPendente), e a força vem de
+  // repetir o tique: acerto = 3 tiques seguidos; erro = 3 + pausa + 3.
+  // O interruptor é criado escondido (display:none) a cada tique e removido: assim ele nunca rouba o foco do campo
+  // da quantidade (o foco no interruptor fecharia o teclado).
+  const temVibrate = typeof navigator.vibrate === 'function';
+  let vibPendente = '';
+  function tique() {
+    try {
+      const l = document.createElement('label'); l.setAttribute('aria-hidden', 'true'); l.style.display = 'none';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', '');
+      l.appendChild(i); document.head.appendChild(l); l.click(); document.head.removeChild(l);
+      window.__tiques = (window.__tiques || 0) + 1;
+    } catch (e) {}
+  }
+  function vibrar(tipo) {
+    try {
+      if (temVibrate) { navigator.vibrate(tipo === 'ok' ? 160 : [220, 90, 220, 90, 220]); return; }
+      const tempos = tipo === 'ok' ? [90, 180] : [90, 180, 420, 510, 600];
+      tique();                                  // o primeiro, dentro do próprio toque
+      tempos.forEach(t => setTimeout(tique, t));
+    } catch (e) {}
+  }
+  function retorno(tipo, dedoNaTela) {      // 'ok' ou 'erro'; dedoNaTela = veio da leitura pela câmera
     const c = $('camera');
     c.classList.remove('ok', 'erro'); void c.offsetWidth; c.classList.add(tipo);
     setTimeout(() => c.classList.remove(tipo), tipo === 'ok' ? 500 : 700);
     if (tipo === 'ok') tom(1400, 0, 0.12); else { tom(330, 0, 0.16); tom(250, 0.2, 0.22); }
-    try {
-      if (navigator.vibrate) navigator.vibrate(tipo === 'ok' ? 70 : [110, 80, 110, 80, 110]);   // Android
-      else { const n = tipo === 'ok' ? 1 : 3; for (let k = 0; k < n; k++) setTimeout(() => $('vib').click(), k * 120); }   // iPhone: toque do interruptor
-    } catch (e) {}
+    if (dedoNaTela && !temVibrate) vibPendente = tipo; else vibrar(tipo);
   }
 
   // ---------- câmera: toque para abrir; toque e segure para ler ----------
@@ -373,6 +392,7 @@ a{color:var(--blue)}
   // Ao tirar o dedo depois de uma leitura, o teclado do celular abre no campo da quantidade
   // (o iPhone só abre o teclado dentro de um toque do usuário; tirar o dedo conta).
   ['pointerup', 'touchend'].forEach(n => document.addEventListener(n, () => {
+    if (vibPendente) { const t = vibPendente; vibPendente = ''; vibrar(t); }
     if (focarAoSoltar && !$('painel').hidden) { focarAoSoltar = false; inQtd.blur(); inQtd.focus(); }
   }, true));
 
@@ -396,8 +416,8 @@ a{color:var(--blue)}
   function lido(texto) {
     const i = window.interpretarCodigo(texto);
     soltar();
-    if (!i.valido) { retorno('erro'); avisar('Código fora do padrão da etiqueta: ' + i.bruto); return; }
-    retorno(produtos[i.produto] ? 'ok' : 'erro');
+    if (!i.valido) { retorno('erro', true); avisar('Código fora do padrão da etiqueta: ' + i.bruto); return; }
+    retorno(produtos[i.produto] ? 'ok' : 'erro', true);
     focarAoSoltar = true;                   // o dedo ainda está na tela: o teclado abre quando ele sair
     abrirQuantidade({ lido: i.bruto, produto: i.produto, lote: i.lote });
   }
