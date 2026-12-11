@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f6f4ef">
@@ -12,20 +12,21 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
 <style>
 /* Linguagem da casa: fundo claro, cartões brancos, Poppins, verde #2ebd59 (texto #1c9a45), vermelho só para erro.
-   Três telas: entrada (logo, nome, galpão) · leitura (câmera + contado, mais recente em cima) · conferência com o
-   sistema (tabela contado × sistema, com voltar). Folhas de baixo: quantidade e detalhe do produto. */
+   Telas: entrada (logo, nome, galpão) · leitura (FIXA, sem rolagem: topo, câmera, última leitura, dois botões) ·
+   conferência (por cima, com as listas; ali não se lê código). Cartão de cima: código e quantidade, com o teclado
+   do próprio celular. Folha de baixo: detalhe do produto. */
 :root{--bg:#f6f4ef;--card:#fff;--ink:#1f1f1f;--ink2:#4a4a4a;--mut:#6b6b70;--line:#e7e3da;--line2:#f0ede6;
-  --green:#2ebd59;--green-h:#24a24c;--green-tx:#1c9a45;--green-bg:#eaf8ee;--blue:#2563eb;--blue-bg:#e8efff;
-  --red:#c62828;--red-bg:#fdecea;--yel-tx:#8a5a00;--yel-bg:#fff5d6;--r:14px;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(0,0,0,.06);
+  --green:#2ebd59;--green-h:#24a24c;--green-tx:#1c9a45;--green-bg:#eaf8ee;--blue:#2563eb;
+  --red:#d32f2f;--red-bg:#fdecea;--yel-tx:#8a5a00;--yel-bg:#fff5d6;--r:14px;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(0,0,0,.06);
   --f:"Poppins",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f);-webkit-text-size-adjust:100%}
+html.travada,html.travada body{height:100%;overflow:hidden;overscroll-behavior:none}
 main{max-width:560px;margin:0 auto;padding:12px 14px calc(40px + env(safe-area-inset-bottom))}
 h1{font-size:22px;font-weight:600;margin:0;line-height:1.2}
 h2{font-size:15px;font-weight:600;margin:0}
 p{margin:6px 0}
 .mut{color:var(--mut);font-size:13px}
-.num{font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
 button{font:inherit;font-weight:600;border-radius:12px;padding:12px 16px;min-height:48px;cursor:pointer;color:var(--ink);background:var(--card);border:1px solid var(--line)}
@@ -35,11 +36,13 @@ button:disabled{opacity:.45}
 .larga{width:100%}
 .link{background:none;border:0;min-height:40px;padding:8px 6px;color:var(--blue);font-weight:500}
 .card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:14px}
-.card+.card,.card+button,button+.card{margin-top:12px}
 label{display:block;font-size:13px;font-weight:500;color:var(--ink2);margin:12px 0 6px}
 input{font:inherit;font-size:16px;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+input:focus{outline:2px solid var(--green);outline-offset:0;border-color:var(--green)}
 .grade2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .escolha.on{background:var(--green-bg);border-color:var(--green);color:var(--green-tx)}
+.barra{display:flex;gap:10px}
+.barra button{flex:1}
 
 /* entrada */
 .entrada{text-align:center;padding-top:18px}
@@ -48,32 +51,41 @@ input{font:inherit;font-size:16px;width:100%;padding:12px;border-radius:12px;bor
 .entrada .card{text-align:left;margin-top:18px}
 .entrada .prim{margin-top:18px}
 
-/* cabeçalho das telas de dentro */
-.topo{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+/* topo das telas de dentro */
+.topo{display:flex;align-items:center;gap:10px}
 .topo img{height:40px;width:auto;flex:none}
 .topo .t{flex:1;line-height:1.25}
 .topo .t b{display:block;font-size:15px;font-weight:600}
 
-/* câmera */
-.camera{position:relative;width:100%;aspect-ratio:1/1;background:#111;border-radius:var(--r);overflow:hidden}
-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.mira{position:absolute;left:9%;right:9%;top:9%;bottom:9%;border:3px solid rgba(255,255,255,.75);border-radius:12px;transition:border-color .15s}
-.mira.ok{border-color:var(--green);box-shadow:0 0 0 9999px rgba(46,189,89,.22)}
-.mira.lendo{border-color:#fff;box-shadow:0 0 0 4px rgba(46,189,89,.75)}
-.dica{position:absolute;left:10px;right:10px;bottom:10px;text-align:center;font-size:12.5px;line-height:1.3;color:#fff;background:rgba(0,0,0,.6);border-radius:10px;padding:7px 10px}
-.vazio{position:absolute;inset:0;display:grid;place-items:center;padding:28px;text-align:center;color:#c9c9c9;font-size:14px}
-.barra{display:flex;gap:10px;margin-top:10px}
-.barra button{flex:1}
-.barra .ler{flex:2;min-height:64px;font-size:17px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.barra .ler.on{background:var(--green-h);border-color:var(--green-h)}
-.estado{display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13px;color:var(--mut)}
-.estado i{width:9px;height:9px;border-radius:50%;background:var(--green);flex:none}
-.estado.alerta{color:var(--yel-tx)}
-.estado.alerta i{background:#f5b301}
+/* leitura: fixa na tela, sem rolagem */
+.leitura{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;max-width:560px;margin:0 auto;
+  padding:calc(10px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));height:100vh;height:100dvh}
+.camera{position:relative;flex:1;min-height:0;background:#111;border-radius:var(--r);overflow:hidden;cursor:pointer;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.mira{position:absolute;inset:14px;border:3px solid rgba(255,255,255,.7);border-radius:12px;pointer-events:none;transition:border-color .12s,box-shadow .12s}
+.camera.lendo .mira{border-color:var(--green);animation:pulso .9s ease-in-out infinite}
+.camera.ok .mira{border-color:var(--green);box-shadow:0 0 0 9999px rgba(46,189,89,.35)}
+.camera.erro .mira{border-color:var(--red);box-shadow:0 0 0 9999px rgba(211,47,47,.4);animation:treme .35s linear}
+@keyframes pulso{0%,100%{box-shadow:0 0 0 0 rgba(46,189,89,.55)}50%{box-shadow:0 0 0 9px rgba(46,189,89,.15)}}
+@keyframes treme{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.dica{position:absolute;left:24px;right:24px;bottom:26px;text-align:center;font-size:13.5px;font-weight:500;line-height:1.3;color:#fff;
+  background:rgba(0,0,0,.6);border-radius:10px;padding:8px 10px;pointer-events:none}
+.camera.lendo .dica{background:var(--green)}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;padding:32px;text-align:center;color:#ddd;font-size:15px;pointer-events:none}
+.ultima{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 12px;min-height:54px;font-weight:400}
+.ultima .tx{flex:1;line-height:1.25}
+.ultima b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ultima small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ultima .q{font-weight:700;font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ultima.alerta small{color:var(--yel-tx)}
+.ultima i{width:9px;height:9px;border-radius:50%;background:var(--green);flex:none}
+.ultima.alerta i{background:#f5b301}
 
-/* tabelas */
-.cab{margin-bottom:6px}
-.cab .mut{display:block}
+/* conferência */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--line2);border-radius:12px;padding:4px;gap:4px;margin:12px 0}
+.seg button{min-height:44px;padding:4px;border:0;background:none;font-weight:500;font-size:13px;line-height:1.15;color:var(--ink2);border-radius:9px}
+.seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
 th{font-size:11.5px;font-weight:600;color:var(--mut);text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
 td{padding:10px 4px;border-bottom:1px solid var(--line2);vertical-align:middle;font-size:14px}
@@ -84,31 +96,28 @@ td .nome{display:block;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
 td small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
 tbody tr{cursor:pointer}
 tbody tr:active{background:var(--line2)}
-tr.nova td{animation:pisca 1.6s ease-out}
-@keyframes pisca{from{background:var(--green-bg)}to{background:transparent}}
 .w-q{width:64px}.w-c{width:52px}
 .dif{display:inline-block;padding:2px 7px;border-radius:8px;background:var(--yel-bg);color:var(--yel-tx)}
 .dif.ok{background:var(--green-bg);color:var(--green-tx)}
-.dif.nc{background:#f0f0f0;color:#5c5c5c;font-size:12px}
 .pend{color:var(--yel-tx)}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--line2);border-radius:12px;padding:4px;gap:4px;margin:12px 0}
-.seg button{min-height:40px;padding:6px;border:0;background:none;font-weight:500;color:var(--ink2);border-radius:9px}
-.seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .vazia{padding:14px 4px;color:var(--mut);font-size:14px}
+.pe{margin-top:18px;text-align:center}
 
-/* folhas de baixo */
-.painel{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:5}
-.folha{background:var(--card);width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
+/* cartão de cima (código e quantidade, com o teclado do celular) e folha de baixo (detalhe) */
+.painel{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;justify-content:center;align-items:flex-start;z-index:5;
+  padding:calc(10px + env(safe-area-inset-top)) 10px 10px}
+.cartao{background:var(--card);width:100%;max-width:540px;border-radius:18px;padding:16px 14px 14px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.painel.baixo{align-items:flex-end;padding:0}
+.folha{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
 .pNome{font-size:21px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
 .pLinha{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .emb{display:inline-block;background:var(--green-bg);color:var(--green-tx);font-weight:600;font-size:16px;padding:4px 12px;border-radius:10px}
 .cod{color:var(--mut);font-size:12.5px}
 .aviso{color:var(--yel-tx);font-size:13px;margin-top:8px}
-.visor{display:flex;justify-content:space-between;align-items:center;padding:6px 14px;border:1px solid var(--line);border-radius:12px;margin:12px 0 10px;min-height:62px;background:#fafaf7}
-.visor span{font-size:14px;color:var(--mut)}
-.visor b{font-size:38px;font-weight:700;font-variant-numeric:tabular-nums}
-.teclado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.teclado button{font-size:22px;font-weight:500;min-height:54px;background:#fafaf7}
+.campo{display:flex;align-items:center;gap:12px;margin:12px 0}
+.campo span{flex:1;font-size:14px;color:var(--ink2);line-height:1.25}
+.campo input{flex:none;width:150px;font-size:34px;font-weight:700;text-align:right;padding:6px 12px;font-variant-numeric:tabular-nums}
+.campo input::placeholder{color:#cfcfcf;font-weight:500}
 .lst{list-style:none;margin:8px 0 0;padding:0}
 .lst li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:14px}
 .lst li button{min-height:38px;padding:6px 12px;font-size:13px}
@@ -116,7 +125,7 @@ tr.nova td{animation:pisca 1.6s ease-out}
 .perigo{color:var(--red);border-color:#f0c9c6}
 .erro{color:var(--red)}
 a{color:var(--blue)}
-.pe{margin-top:18px;text-align:center}
+#vib{position:fixed;left:-200px;top:-200px;opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -144,73 +153,76 @@ a{color:var(--blue)}
     <p class="mut" id="estadoInicio"></p>
   </section>
 
-  <!-- Leitura -->
-  <section id="telaContagem" hidden>
-    <header class="topo">
-      <img src="logo-iberica.png" alt="Ibérica" width="632" height="260">
-      <div class="t"><b id="tituloContagem"></b><span class="mut" id="quem"></span></div>
-      <button class="link" id="sair">Trocar</button>
-    </header>
-    <div class="camera">
-      <video id="video" playsinline muted autoplay></video>
-      <div class="mira" id="mira"></div>
-      <div class="vazio" id="vazio">Toque em “Abrir câmera”. O celular vai pedir permissão para usar a câmera.</div>
-      <div class="dica" id="dica" hidden>Aponte para o código de barras, a uns 10 a 15 cm, e segure o botão para ler.</div>
-    </div>
-    <div class="barra"><button class="prim" id="abrir">Abrir câmera</button><button class="prim ler" id="segurar" hidden>Segure para ler</button><button id="digitar">Digitar código</button></div>
-    <div class="estado" id="estado"><i></i><span id="estadoTxt">Carregando…</span></div>
-
-    <div class="card" style="margin-top:14px">
-      <div class="cab"><h2>Contado nesta contagem</h2><span class="mut num" id="totalGeral"></span></div>
-      <table><thead><tr><th>Produto</th><th class="n w-q">Emb.</th></tr></thead><tbody id="contado"></tbody></table>
-      <button class="link larga" id="verTodos" hidden></button>
-    </div>
-    <button class="larga" id="irConferir">Conferir com o sistema</button>
-    <p class="mut pe">A análise completa fica na planilha da contagem<span id="linkPlanilha"></span>.<br><span id="leitorInfo"></span></p>
-  </section>
-
-  <!-- Conferência com o sistema -->
+  <!-- Conferência: por cima da leitura, com as listas -->
   <section id="telaConferencia" hidden>
     <header class="topo">
-      <button id="voltar">‹ Voltar</button>
-      <div class="t"><b>Conferência com o sistema</b><span class="mut" id="confContagem"></span></div>
+      <button id="voltar">‹ Voltar à leitura</button>
+      <div class="t"><b>Conferência</b><span class="mut" id="confContagem"></span></div>
     </header>
+    <div class="seg"><button id="abaContado" class="on">Contado</button><button id="abaRecontar">Para recontar</button><button id="abaSistema">Todos × sistema</button></div>
     <div class="card">
       <p class="mut" id="confInfo" style="margin-top:0"></p>
-      <div class="seg"><button id="segRecontar" class="on">Para recontar</button><button id="segTodos">Todos</button></div>
-      <table><thead><tr><th>Produto</th><th class="n w-c">Cont.</th><th class="n w-c">Sist.</th><th class="n w-q">Dif.</th></tr></thead><tbody id="confTabela"></tbody></table>
+      <table>
+        <thead id="confCab"></thead>
+        <tbody id="confTabela"></tbody>
+      </table>
       <div class="vazia" id="confVazia" hidden></div>
     </div>
-    <button class="larga" id="confAtualizar">Atualizar conferência</button>
-    <p class="mut pe">Contado e sistema em embalagens. Toque num produto para ver as leituras ou zerar e recontar.</p>
+    <button class="larga" id="confAtualizar" style="margin-top:12px">Atualizar</button>
+    <p class="mut pe">Toque num produto para ver as leituras, desfazer ou zerar e recontar.<br>A análise completa fica na planilha da contagem<span id="linkPlanilha"></span>. <span id="leitorInfo"></span></p>
   </section>
 </main>
 
-<!-- Folha: quantidade (e digitação do código) -->
+<!-- Leitura: fixa, sem rolagem -->
+<section id="telaContagem" class="leitura" hidden>
+  <header class="topo">
+    <img src="logo-iberica.png" alt="Ibérica" width="632" height="260">
+    <div class="t"><b id="tituloContagem"></b><span class="mut" id="quem"></span></div>
+    <button class="link" id="sair">Trocar</button>
+  </header>
+  <div class="camera" id="camera">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="mira"></div>
+    <div class="vazio" id="vazio">Toque aqui para abrir a câmera.<br>O celular vai pedir permissão.</div>
+    <div class="dica" id="dica" hidden>Toque e segure aqui para ler o código</div>
+  </div>
+  <button class="ultima" id="ultima"><i></i><span class="tx"><b id="ultNome">Nenhuma leitura ainda</b><small id="estadoTxt">Carregando…</small></span><span class="q" id="ultQtd"></span></button>
+  <div class="barra"><button id="digitar">Digitar código</button><button id="irConferir">Conferência</button></div>
+</section>
+
+<!-- Cartão de cima: digitar o código e informar a quantidade, com o teclado do celular -->
 <div class="painel" id="painel" hidden>
-  <div class="folha">
-    <div class="pNome" id="pNome"></div>
-    <div class="pLinha"><span class="emb" id="pEmb"></span><span class="cod" id="pCod"></span></div>
-    <div class="aviso" id="pAviso"></div>
-    <div class="visor"><span id="visorRotulo">Quantas embalagens?</span><b id="visorValor">0</b></div>
-    <div class="teclado" id="teclado"></div>
+  <div class="cartao">
+    <div id="blocoCod">
+      <div class="pNome">Digitar o código</div>
+      <div class="campo"><span>Os 5 primeiros números do código de barras da etiqueta</span>
+        <input id="codigo" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" enterkeyhint="next" aria-label="Código do produto"></div>
+    </div>
+    <div id="blocoQtd">
+      <div class="pNome" id="pNome"></div>
+      <div class="pLinha"><span class="emb" id="pEmb"></span><span class="cod" id="pCod"></span></div>
+      <div class="aviso" id="pAviso"></div>
+      <div class="campo"><span>Quantas embalagens tem no estoque?</span>
+        <input id="qtd" type="text" inputmode="decimal" maxlength="7" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="Quantidade de embalagens"></div>
+    </div>
     <div class="barra"><button id="pCancelar">Cancelar</button><button class="prim" id="pOk">OK</button></div>
   </div>
 </div>
 
-<!-- Folha: detalhe do produto -->
-<div class="painel" id="detalhe" hidden>
+<!-- Folha de baixo: detalhe do produto -->
+<div class="painel baixo" id="detalhe" hidden>
   <div class="folha">
     <div class="pNome" id="dNome"></div>
     <div class="pLinha"><span class="emb" id="dEmb"></span><span class="cod" id="dCod"></span></div>
     <p id="dTotais" style="margin-top:12px"></p>
     <h2 style="margin-top:14px">Leituras deste celular</h2>
     <ul class="lst" id="dLeituras"></ul>
-    <div class="barra"><button id="dMais">Contar mais</button><button class="perigo" id="dZerar">Zerar e recontar</button></div>
+    <div class="barra" style="margin-top:10px"><button id="dMais">Contar mais</button><button class="perigo" id="dZerar">Zerar e recontar</button></div>
     <p class="mut" id="dZerarInfo"></p>
     <button class="larga" id="dFechar" style="margin-top:6px">Fechar</button>
   </div>
 </div>
+<label id="vib" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="leitura.js"></script>
@@ -237,14 +249,14 @@ a{color:var(--blue)}
   let fila = ler('fila', []);              // ainda não gravadas na planilha
   let resumoServidor = [];                 // [produto, descrição, quantidade, leituras, última leitura (ms)]
   let conferencia = null;                  // {hora, itens:[produto, descrição, contado, sistema, diferença, situação, leituras]}
-  let mostrarTudo = false, filtroConf = 'recontar', destacar = '';
+  let aba = 'contado', avisoEstado = '', avisoRede = '';
 
   const nomeDe = (p, reserva) => (produtos[p] && produtos[p][0]) || reserva || 'Produto não cadastrado';
   function embDe(p) {
     const x = produtos[p]; if (!x) return '';
-    const un = String(x[2] || '').toLowerCase();
-    return fmt(x[1]) + ' ' + (un === 'kg' ? 'kg' : 'un');
+    return fmt(x[1]) + ' ' + (String(x[2] || '').toLowerCase() === 'kg' ? 'kg' : 'un');
   }
+  const galpaoNome = () => sessao.galpao === 'BRÁS' ? 'Brás' : 'Mooca';
 
   // ---------- conversa com a planilha ----------
   async function pedir(acao, params) {
@@ -272,7 +284,11 @@ a{color:var(--blue)}
 
   // ---------- telas ----------
   const TELAS = ['telaSemChave', 'telaInicio', 'telaContagem', 'telaConferencia'];
-  function mostrar(tela) { TELAS.forEach(t => { $(t).hidden = t !== tela; }); window.scrollTo(0, 0); }
+  function mostrar(tela) {
+    TELAS.forEach(t => { $(t).hidden = t !== tela; });
+    document.documentElement.classList.toggle('travada', tela === 'telaContagem');   // a leitura não rola
+    window.scrollTo(0, 0);
+  }
 
   let galpaoEscolhido = '';
   function telaInicio() {
@@ -295,98 +311,75 @@ a{color:var(--blue)}
 
   function abrirContagem() {
     mostrar('telaContagem');
-    const galpao = sessao.galpao === 'BRÁS' ? 'Brás' : 'Mooca';
-    $('tituloContagem').textContent = galpao + ' · ' + sessao.contagem.slice(0, 10);
+    $('tituloContagem').textContent = galpaoNome() + ' · ' + sessao.contagem.slice(0, 10);
     $('quem').textContent = sessao.operador;
     leituras = ler('leituras.' + sessao.contagem, []);
-    resumoServidor = []; conferencia = null; mostrarTudo = false;
-    desenharContado(); atualizarResumo();
+    resumoServidor = []; conferencia = null;
+    desenharLeitura(); atualizarResumo();
   }
 
-  // conferência: tela à parte, com voltar (o voltar do celular também funciona)
-  $('irConferir').addEventListener('click', () => { history.pushState({ conf: 1 }, ''); abrirConferencia(); });
-  $('voltar').addEventListener('click', () => history.back());
-  window.addEventListener('popstate', () => { if (!$('telaConferencia').hidden) { mostrar('telaContagem'); desenharContado(); } });
-  function abrirConferencia() {
-    mostrar('telaConferencia');
-    $('confContagem').textContent = (sessao.galpao === 'BRÁS' ? 'Brás' : 'Mooca') + ' · ' + sessao.contagem.slice(0, 10);
-    carregarConferencia();
+  // ---------- retorno: vibração, som e cor ----------
+  let audio = null;
+  function tom(freq, inicio, dur) {
+    try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = freq; g.gain.value = 0.16;
+      o.connect(g); g.connect(audio.destination); o.start(audio.currentTime + inicio); o.stop(audio.currentTime + inicio + dur); } catch (e) {}
   }
-  async function carregarConferencia() {
-    $('confInfo').textContent = 'Comparando com o estoque do sistema… leva uns 10 segundos.';
-    $('confTabela').innerHTML = ''; $('confVazia').hidden = true; $('confAtualizar').disabled = true;
+  function retorno(tipo) {                  // 'ok' ou 'erro'
+    const c = $('camera');
+    c.classList.remove('ok', 'erro'); void c.offsetWidth; c.classList.add(tipo);
+    setTimeout(() => c.classList.remove(tipo), tipo === 'ok' ? 500 : 700);
+    if (tipo === 'ok') tom(1400, 0, 0.12); else { tom(330, 0, 0.16); tom(250, 0.2, 0.22); }
     try {
-      await enviarFila();
-      conferencia = (await pedir('conferencia', { contagem: sessao.contagem })).conferencia;
-      desenharConferencia();
-    } catch (e) { $('confInfo').textContent = 'Não deu para comparar agora: ' + e.message; }
-    $('confAtualizar').disabled = false;
+      if (navigator.vibrate) navigator.vibrate(tipo === 'ok' ? 70 : [110, 80, 110, 80, 110]);   // Android
+      else { const n = tipo === 'ok' ? 1 : 3; for (let k = 0; k < n; k++) setTimeout(() => $('vib').click(), k * 120); }   // iPhone: toque do interruptor
+    } catch (e) {}
   }
-  function desenharConferencia() {
-    if (!conferencia) return;
-    const todos = conferencia.itens, rec = todos.filter(i => i[5] !== 'OK');
-    $('segRecontar').textContent = 'Para recontar (' + rec.length + ')';
-    $('segTodos').textContent = 'Todos (' + todos.length + ')';
-    $('segRecontar').classList.toggle('on', filtroConf === 'recontar');
-    $('segTodos').classList.toggle('on', filtroConf === 'todos');
-    $('confInfo').textContent = 'Estoque do sistema calculado em ' + (conferencia.hora || '?') + '. O que entrou ou saiu depois disso aparece como diferença.';
-    const lista = filtroConf === 'recontar' ? rec : todos;
-    $('confTabela').innerHTML = lista.map(i => {
-      const nc = i[5] === 'NÃO CADASTRADO', ok = i[5] === 'OK';
-      const dif = nc ? '–' : '<span class="dif' + (ok ? ' ok' : '') + '">' + (ok ? '0' : (i[4] > 0 ? '+' : '') + fmt(i[4])) + '</span>';
-      return '<tr data-p="' + esc(i[0]) + '"><td><span class="nome">' + esc(nomeDe(i[0], i[1])) + '</span><small>' + (embDe(i[0]) ? 'emb. ' + esc(embDe(i[0])) : 'código ' + esc(i[0]) + ' · sem cadastro') + '</small></td>' +
-        '<td class="n">' + fmt(i[2]) + '</td><td class="n">' + (nc ? '–' : fmt(i[3])) + '</td><td class="n">' + dif + '</td></tr>';
-    }).join('');
-    $('confVazia').hidden = lista.length > 0;
-    $('confVazia').textContent = !todos.length ? 'Nada contado ainda nesta contagem.' : 'Tudo o que foi contado bate com o sistema.';
-  }
-  $('segRecontar').addEventListener('click', () => { filtroConf = 'recontar'; desenharConferencia(); });
-  $('segTodos').addEventListener('click', () => { filtroConf = 'todos'; desenharConferencia(); });
-  $('confAtualizar').addEventListener('click', carregarConferencia);
-  $('confTabela').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-p]'); if (tr) abrirDetalhe(tr.dataset.p); });
 
-  // ---------- câmera ----------
-  const video = $('video'), mira = $('mira'), quadro = document.createElement('canvas');
+  // ---------- câmera: toque para abrir; toque e segure para ler ----------
+  const video = $('video'), cam = $('camera'), quadro = document.createElement('canvas');
   const ctx = quadro.getContext('2d', { willReadFrequently: true });
-  let fluxo = null, rodando = false, ocupado = false, pausaAte = 0, audio = null, segurando = false;
-
-  // A câmera fica aberta só para mirar: o código só é lido enquanto o botão "Segure para ler" está apertado (Luis, 11/12/2026),
-  // para não ler sem querer a etiqueta do lado.
-  const bSeg = $('segurar');
-  function soltar() { segurando = false; bSeg.classList.remove('on'); bSeg.textContent = 'Segure para ler'; mira.classList.remove('lendo'); }
-  bSeg.addEventListener('pointerdown', ev => {
-    ev.preventDefault();
-    try { bSeg.setPointerCapture(ev.pointerId); } catch (e) {}
-    try { audio.resume(); } catch (e) {}
-    segurando = true; pausaAte = 0; bSeg.classList.add('on'); bSeg.textContent = 'Lendo…'; mira.classList.add('lendo');
-  });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => bSeg.addEventListener(n, soltar));
-  bSeg.addEventListener('contextmenu', ev => ev.preventDefault());
+  let fluxo = null, rodando = false, ocupado = false, segurando = false, focarAoSoltar = false;
 
   async function abrirCamera() {
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { estado('Este navegador não libera a câmera. No iPhone, abra pelo Safari; no Android, pelo Chrome.', true); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { avisar('Este navegador não libera a câmera. No iPhone, abra pelo Safari; no Android, pelo Chrome.'); return; }
     try {
       fluxo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
       video.srcObject = fluxo; await video.play();
-      $('vazio').hidden = true; $('dica').hidden = false; $('abrir').hidden = true; bSeg.hidden = false;
-      rodando = true; laco(); mostrarFila();
+      $('vazio').hidden = true; $('dica').hidden = false;
+      rodando = true; laco(); avisar('');
     } catch (e) {
-      estado('A câmera não abriu (' + (e.name || e) + '). Se a permissão foi negada, libere nos ajustes do navegador e recarregue a página.', true);
+      avisar('A câmera não abriu (' + (e.name || e) + '). Libere a câmera nos ajustes do navegador e recarregue.');
     }
   }
   function pararCamera() {
-    rodando = false; soltar(); bSeg.hidden = true;
+    rodando = false; soltar();
     if (fluxo) { fluxo.getTracks().forEach(t => t.stop()); fluxo = null; }
-    $('vazio').hidden = false; $('dica').hidden = true; $('abrir').hidden = false;
+    $('vazio').hidden = false; $('dica').hidden = true;
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden && rodando) pararCamera(); });
-  $('abrir').addEventListener('click', abrirCamera);
+
+  function soltar() { segurando = false; cam.classList.remove('lendo'); $('dica').textContent = 'Toque e segure aqui para ler o código'; }
+  cam.addEventListener('click', () => { if (!rodando) abrirCamera(); });
+  cam.addEventListener('pointerdown', ev => {
+    if (!rodando) return;
+    ev.preventDefault();
+    try { cam.setPointerCapture(ev.pointerId); } catch (e) {}
+    try { audio.resume(); } catch (e) {}
+    segurando = true; cam.classList.add('lendo'); $('dica').textContent = 'Lendo…';
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cam.addEventListener(n, soltar));
+  cam.addEventListener('contextmenu', ev => ev.preventDefault());
+  // Ao tirar o dedo depois de uma leitura, o teclado do celular abre no campo da quantidade
+  // (o iPhone só abre o teclado dentro de um toque do usuário; tirar o dedo conta).
+  ['pointerup', 'touchend'].forEach(n => document.addEventListener(n, () => {
+    if (focarAoSoltar && !$('painel').hidden) { focarAoSoltar = false; inQtd.blur(); inQtd.focus(); }
+  }, true));
 
   async function laco() {
     if (!rodando) return;
     const livre = $('painel').hidden && $('detalhe').hidden && !$('telaContagem').hidden;
-    if (!ocupado && segurando && livre && performance.now() >= pausaAte && video.readyState >= 2 && video.videoWidth) {
+    if (!ocupado && segurando && livre && video.readyState >= 2 && video.videoWidth) {
       ocupado = true;
       try {
         const vw = video.videoWidth, vh = video.videoHeight, cw = vw * 0.85, ch = vh * 0.8;
@@ -394,67 +387,71 @@ a{color:var(--blue)}
         quadro.width = Math.round(cw * k); quadro.height = Math.round(ch * k);
         ctx.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, quadro.width, quadro.height);
         const r = await window.lerQuadro(quadro);
-        if (r) lido(r.texto);
+        if (r && segurando) lido(r.texto);
       } catch (e) {}
       ocupado = false;
     }
     setTimeout(laco, 80);
   }
-  function bip() {
-    try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 1400; g.gain.value = 0.15;
-      o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.12); } catch (e) {}
-  }
   function lido(texto) {
     const i = window.interpretarCodigo(texto);
-    soltar(); mira.classList.add('ok'); setTimeout(() => mira.classList.remove('ok'), 600); bip();
-    if (!i.valido) { estado('Código lido fora do padrão da etiqueta: ' + i.bruto, true); pausaAte = performance.now() + 1500; return; }
-    abrirPainel({ lido: i.bruto, produto: i.produto, lote: i.lote });
+    soltar();
+    if (!i.valido) { retorno('erro'); avisar('Código fora do padrão da etiqueta: ' + i.bruto); return; }
+    retorno(produtos[i.produto] ? 'ok' : 'erro');
+    focarAoSoltar = true;                   // o dedo ainda está na tela: o teclado abre quando ele sair
+    abrirQuantidade({ lido: i.bruto, produto: i.produto, lote: i.lote });
   }
 
-  // ---------- folha da quantidade (e da digitação do código) ----------
-  let atual = null, valor = '', modo = 'qtd';
-  const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
-  $('teclado').innerHTML = teclas.map(t => '<button data-t="' + t + '">' + t + '</button>').join('');
-  $('teclado').addEventListener('click', ev => {
-    const t = ev.target.closest('button'); if (!t) return;
-    const k = t.dataset.t;
-    if (k === '⌫') valor = valor.slice(0, -1);
-    else if (k === ',') { if (modo === 'qtd' && valor && valor.indexOf(',') < 0) valor += ','; }
-    else if (valor.length < (modo === 'cod' ? 5 : 7)) valor = (modo === 'qtd' && valor === '0' ? '' : valor) + k;
-    desenharVisor();
-  });
-  function desenharVisor() {
-    $('visorRotulo').textContent = modo === 'cod' ? 'Código do produto' : 'Quantas embalagens?';
-    $('visorValor').textContent = valor || (modo === 'cod' ? '·····' : '0');
-    $('pOk').disabled = modo === 'cod' ? valor.length !== 5 : !valor || valor.endsWith(',');
+  // ---------- cartão de cima: código e quantidade, com o teclado do celular ----------
+  let atual = null, modo = 'qtd', abertoEm = 0;
+  const inCod = $('codigo'), inQtd = $('qtd');
+  function validarOk() {
+    $('pOk').disabled = modo === 'cod' ? inCod.value.length !== 5 : !(parseFloat(inQtd.value.replace(',', '.')) >= 0) || /,$/.test(inQtd.value);
   }
-  function abrirPainel(item) {
-    atual = item; valor = ''; modo = 'qtd';
+  inCod.addEventListener('input', () => { inCod.value = inCod.value.replace(/\D/g, '').slice(0, 5); validarOk(); });
+  inQtd.addEventListener('input', () => {
+    let v = inQtd.value.replace(/\./g, ',').replace(/[^\d,]/g, '');
+    const p = v.indexOf(','); if (p >= 0) v = v.slice(0, p + 1) + v.slice(p + 1).replace(/,/g, '');
+    inQtd.value = v.slice(0, 7); validarOk();
+  });
+  [inCod, inQtd].forEach(c => c.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !$('pOk').disabled) { ev.preventDefault(); $('pOk').click(); } }));
+
+  function abrirCodigo() {
+    modo = 'cod'; atual = null; inCod.value = '';
+    $('blocoCod').hidden = false; $('blocoQtd').hidden = true;
+    $('painel').hidden = false; abertoEm = Date.now(); validarOk(); inCod.focus();
+  }
+  function abrirQuantidade(item) {
+    atual = item; modo = 'qtd'; inQtd.value = '';
     const p = produtos[item.produto], ja = totalDoProduto(item.produto);
     $('pNome').textContent = nomeDe(item.produto);
     $('pEmb').hidden = !p; $('pEmb').textContent = p ? 'Embalagem de ' + embDe(item.produto) : '';
-    $('pCod').textContent = item.produto + (item.lote ? ' · lote ' + item.lote : '');
-    $('pAviso').textContent = !p ? 'Código fora do cadastro. Dá para gravar; a planilha marca como não cadastrado.' :
+    $('pCod').textContent = 'código ' + item.produto.slice(1) + (item.lote ? ' · lote ' + item.lote : '');
+    $('pAviso').textContent = !p ? 'Código fora do cadastro. Confira a etiqueta. Dá para gravar; a planilha marca como não cadastrado.' :
       (p[3] ? 'Produto desativado no cadastro. ' : '') + (ja ? 'Já contado nesta contagem: ' + fmt(ja) + ' emb. Esta leitura soma.' : '');
-    $('detalhe').hidden = true; $('painel').hidden = false; desenharVisor();
+    $('blocoCod').hidden = true; $('blocoQtd').hidden = false;
+    $('detalhe').hidden = true; $('painel').hidden = false; abertoEm = Date.now(); validarOk();
+    if (!focarAoSoltar) inQtd.focus();
   }
-  $('digitar').addEventListener('click', () => {
-    atual = null; valor = ''; modo = 'cod';
-    $('pNome').textContent = 'Digitar o código'; $('pEmb').hidden = true;
-    $('pCod').textContent = 'Os 5 primeiros números do código de barras da etiqueta.'; $('pAviso').textContent = '';
-    $('painel').hidden = false; desenharVisor();
-  });
-  $('pCancelar').addEventListener('click', () => { $('painel').hidden = true; pausaAte = performance.now() + 800; });
+  function fecharPainel() { $('painel').hidden = true; focarAoSoltar = false; inCod.blur(); inQtd.blur(); }
+  $('digitar').addEventListener('click', abrirCodigo);
+  $('pCancelar').addEventListener('click', fecharPainel);
+  $('painel').addEventListener('click', ev => { if (ev.target === $('painel') && Date.now() - abertoEm > 700) fecharPainel(); });   // tocar fora fecha
   $('pOk').addEventListener('click', () => {
-    if (modo === 'cod') { abrirPainel({ lido: '', produto: 'P' + valor, lote: '' }); return; }
-    const qtd = Number(valor.replace(',', '.')), p = produtos[atual.produto];
+    if (modo === 'cod') {
+      const cod = 'P' + inCod.value;
+      if (!produtos[cod]) retorno('erro');
+      abrirQuantidade({ lido: '', produto: cod, lote: '' }); return;
+    }
+    const qtd = parseFloat(inQtd.value.replace(',', '.')), p = produtos[atual.produto];
     const l = { id: novoId(), contagem: sessao.contagem, galpao: sessao.galpao, operador: sessao.operador,
       lido: atual.lido, produto: atual.produto, lote: atual.lote, descricao: p ? p[0] : '', quantidade: qtd, ts: Date.now(),
       hora: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), situacao: 'pendente' };
     leituras.unshift(l); salvarLeituras();
     fila.push(Object.assign({ acao: 'registrar' }, l)); guardar('fila', fila);
-    $('painel').hidden = true; pausaAte = performance.now() + 1200;
-    destacar = l.produto; desenharContado(); enviarFila();
+    fecharPainel(); avisoEstado = '';
+    desenharLeitura(); if (!$('telaConferencia').hidden) desenharConferencia();
+    enviarFila();
   });
 
   // ---------- envio (com fila: sem internet, guarda e tenta de novo) ----------
@@ -481,19 +478,15 @@ a{color:var(--blue)}
         break;                                                          // sem internet ou planilha ocupada
       }
     }
-    desenharContado(); mostrarFila();
+    desenharLeitura(); if (!$('telaConferencia').hidden) desenharConferencia();
     if (mudou && !fila.length) atualizarResumo();
   }
-  function mostrarFila() {
-    if (fila.length) estado(fila.length + (fila.length > 1 ? ' leituras aguardando' : ' leitura aguardando') + ' envio. Tentando de novo…', true);
-    else estado(rodando ? 'Tudo gravado na planilha. Segure o botão para ler o próximo.' : 'Tudo gravado na planilha.');
-  }
   setInterval(enviarFila, 10000);
-  // outros celulares contam na mesma contagem: o total da tela se atualiza sozinho a cada 30 s
-  setInterval(() => { if (sessao && !fila.length && !document.hidden && !$('telaContagem').hidden && $('painel').hidden) atualizarResumo(); }, 30000);
+  // outros celulares contam na mesma contagem: os totais se atualizam sozinhos a cada 30 s
+  setInterval(() => { if (sessao && !fila.length && !document.hidden && $('telaInicio').hidden && $('painel').hidden) atualizarResumo(); }, 30000);
   window.addEventListener('online', enviarFila);
 
-  // ---------- contado nesta contagem (mais recente em cima) ----------
+  // ---------- o que foi contado (mais recente em cima) ----------
   function salvarLeituras() { if (sessao) guardar('leituras.' + sessao.contagem, leituras.slice(0, 400)); }
   const daFila = () => fila.filter(f => f.acao === 'registrar' && sessao && f.contagem === sessao.contagem);
   function somarNoResumo(p, d, q, n, t) {
@@ -512,37 +505,98 @@ a{color:var(--blue)}
     return Object.values(mapa).sort((a, b) => b.t - a.t);
   }
   function totalDoProduto(p) { const l = linhasContado().find(x => x.p === p); return l ? l.q : 0; }
-  function desenharContado() {
-    const linhas = linhasContado(), LIM = 6;
-    const total = linhas.reduce((a, l) => a + l.q, 0);
-    $('totalGeral').textContent = linhas.length ? linhas.length + (linhas.length > 1 ? ' produtos · ' : ' produto · ') + fmt(total) + ' emb.' : '';
-    const ver = mostrarTudo ? linhas : linhas.slice(0, LIM);
-    $('contado').innerHTML = ver.length ? ver.map(l => '<tr data-p="' + esc(l.p) + '"' + (l.p === destacar ? ' class="nova"' : '') + '><td><span class="nome">' +
-      esc(nomeDe(l.p, l.d)) + '</span><small>' + (embDe(l.p) ? 'emb. ' + esc(embDe(l.p)) + ' · ' : 'código ' + esc(l.p) + ' · ') + l.n + (l.n > 1 ? ' leituras' : ' leitura') +
-      (l.pend ? ' · <span class="pend">enviando</span>' : '') + '</small></td><td class="n">' + fmt(l.q) + '</td></tr>').join('')
-      : '<tr><td colspan="2" class="vazia">Nada contado ainda. A leitura mais recente aparece aqui em cima.</td></tr>';
-    destacar = '';
-    $('verTodos').hidden = linhas.length <= LIM;
-    $('verTodos').textContent = mostrarTudo ? 'Mostrar só os últimos ' + LIM : 'Ver todos os ' + linhas.length + ' produtos';
-  }
-  $('verTodos').addEventListener('click', () => { mostrarTudo = !mostrarTudo; desenharContado(); });
-  $('contado').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-p]'); if (tr) abrirDetalhe(tr.dataset.p); });
   async function atualizarResumo() {
     if (!sessao) return;
-    try { resumoServidor = (await pedir('resumo', { contagem: sessao.contagem })).resumo; desenharContado(); }
-    catch (e) { if (!fila.length) estado('Sem conexão com a planilha agora (' + e.message + ').', true); }
+    try { resumoServidor = (await pedir('resumo', { contagem: sessao.contagem })).resumo; avisoRede = ''; }
+    catch (e) { avisoRede = 'Sem conexão com a planilha agora.'; }
+    desenharLeitura(); if (!$('telaConferencia').hidden) desenharConferencia();
+  }
+
+  // faixa da última leitura + estado, na tela de leitura
+  function avisar(t) { avisoEstado = t; desenharLeitura(); }
+  function desenharLeitura() {
+    if (!sessao) return;
+    const linhas = linhasContado(), minha = leituras.find(l => l.situacao !== 'cancelada' && l.situacao !== 'cancelando');
+    $('irConferir').textContent = 'Conferência' + (linhas.length ? ' (' + linhas.length + ')' : '');
+    $('ultNome').textContent = minha ? nomeDe(minha.produto, minha.descricao) : 'Nenhuma leitura ainda';
+    $('ultQtd').textContent = minha ? fmt(minha.quantidade) + ' emb.' : '';
+    $('ultima').dataset.p = minha ? minha.produto : '';
+    const alerta = avisoEstado || (fila.length ? fila.length + (fila.length > 1 ? ' leituras aguardando' : ' leitura aguardando') + ' envio…' : '') || avisoRede;
+    $('ultima').classList.toggle('alerta', !!alerta);
+    $('estadoTxt').textContent = alerta || (minha ? 'Última leitura · gravada na planilha' : rodando ? 'Toque e segure na câmera para ler' : 'Toque na câmera para começar');
+  }
+  $('ultima').addEventListener('click', () => { if ($('ultima').dataset.p) abrirDetalhe($('ultima').dataset.p); });
+
+  // ---------- conferência: por cima da leitura, com as listas (ali não se lê código) ----------
+  $('irConferir').addEventListener('click', () => { history.pushState({ conf: 1 }, ''); abrirConferencia(); });
+  $('voltar').addEventListener('click', () => history.back());
+  window.addEventListener('popstate', () => { if (!$('telaConferencia').hidden) { $('detalhe').hidden = true; mostrar('telaContagem'); desenharLeitura(); } });
+  function abrirConferencia() {
+    soltar(); mostrar('telaConferencia');
+    $('confContagem').textContent = galpaoNome() + ' · ' + sessao.contagem.slice(0, 10);
+    aba = 'contado'; desenharConferencia(); atualizarResumo();
+  }
+  let carregandoConf = false;
+  async function carregarConferencia() {
+    carregandoConf = true; desenharConferencia();
+    try { await enviarFila(); conferencia = (await pedir('conferencia', { contagem: sessao.contagem })).conferencia; conferencia.erro = ''; }
+    catch (e) { conferencia = { hora: '', itens: [], erro: e.message }; }
+    carregandoConf = false; desenharConferencia();
+  }
+  function trocarAba(a) { aba = a; if (a !== 'contado' && (!conferencia || conferencia.erro) && !carregandoConf) carregarConferencia(); else desenharConferencia(); }
+  $('abaContado').addEventListener('click', () => trocarAba('contado'));
+  $('abaRecontar').addEventListener('click', () => trocarAba('recontar'));
+  $('abaSistema').addEventListener('click', () => trocarAba('sistema'));
+  $('confAtualizar').addEventListener('click', () => { if (aba === 'contado') { enviarFila(); atualizarResumo(); } else carregarConferencia(); });
+  $('confTabela').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-p]'); if (tr) abrirDetalhe(tr.dataset.p); });
+  function desenharConferencia() {
+    ['Contado', 'Recontar', 'Sistema'].forEach(n => $('aba' + n).classList.toggle('on', aba === n.toLowerCase()));
+    const contado = linhasContado();
+    $('abaContado').textContent = 'Contado (' + contado.length + ')';
+    $('abaRecontar').textContent = 'Para recontar' + (conferencia && !conferencia.erro ? ' (' + conferencia.itens.filter(i => i[5] !== 'OK').length + ')' : '');
+    let linhas = '', info = '', vazia = '';
+    if (aba === 'contado') {
+      $('confCab').innerHTML = '<tr><th>Produto</th><th class="n w-q">Emb.</th></tr>';
+      const total = contado.reduce((a, l) => a + l.q, 0);
+      info = contado.length ? contado.length + (contado.length > 1 ? ' produtos · ' : ' produto · ') + fmt(total) + ' embalagens, de todos os celulares. A leitura mais recente fica em cima.' : '';
+      vazia = 'Nada contado ainda nesta contagem.';
+      linhas = contado.map(l => '<tr data-p="' + esc(l.p) + '"><td><span class="nome">' + esc(nomeDe(l.p, l.d)) + '</span><small>' +
+        (embDe(l.p) ? 'emb. ' + esc(embDe(l.p)) + ' · ' : 'código ' + esc(l.p.slice(1)) + ' · sem cadastro · ') + l.n + (l.n > 1 ? ' leituras' : ' leitura') +
+        (l.pend ? ' · <span class="pend">enviando</span>' : '') + '</small></td><td class="n">' + fmt(l.q) + '</td></tr>').join('');
+    } else {
+      $('confCab').innerHTML = '<tr><th>Produto</th><th class="n w-c">Cont.</th><th class="n w-c">Sist.</th><th class="n w-q">Dif.</th></tr>';
+      if (carregandoConf || !conferencia) info = 'Comparando com o estoque do sistema… leva uns 10 segundos.';
+      else if (conferencia.erro) info = 'Não deu para comparar agora: ' + conferencia.erro;
+      else {
+        info = 'Estoque do sistema calculado em ' + (conferencia.hora || '?') + '. O que entrou ou saiu depois disso aparece como diferença. Em embalagens.';
+        const lista = aba === 'recontar' ? conferencia.itens.filter(i => i[5] !== 'OK') : conferencia.itens;
+        vazia = !conferencia.itens.length ? 'Nada contado ainda nesta contagem.' : 'Tudo o que foi contado bate com o sistema.';
+        linhas = lista.map(i => {
+          const nc = i[5] === 'NÃO CADASTRADO', ok = i[5] === 'OK';
+          const dif = nc ? '–' : '<span class="dif' + (ok ? ' ok' : '') + '">' + (ok ? '0' : (i[4] > 0 ? '+' : '') + fmt(i[4])) + '</span>';
+          return '<tr data-p="' + esc(i[0]) + '"><td><span class="nome">' + esc(nomeDe(i[0], i[1])) + '</span><small>' +
+            (embDe(i[0]) ? 'emb. ' + esc(embDe(i[0])) : 'código ' + esc(i[0].slice(1)) + ' · sem cadastro') + '</small></td>' +
+            '<td class="n">' + fmt(i[2]) + '</td><td class="n">' + (nc ? '–' : fmt(i[3])) + '</td><td class="n">' + dif + '</td></tr>';
+        }).join('');
+      }
+    }
+    $('confInfo').textContent = info; $('confInfo').hidden = !info;
+    $('confTabela').innerHTML = linhas;
+    $('confVazia').hidden = !!linhas || !vazia || carregandoConf; $('confVazia').textContent = vazia;
+    $('confAtualizar').disabled = carregandoConf;
+    $('confAtualizar').textContent = aba === 'contado' ? 'Atualizar' : 'Atualizar comparação com o sistema';
   }
 
   // ---------- detalhe do produto: leituras deste celular, desfazer, contar mais, zerar ----------
   let detalheP = '';
   function abrirDetalhe(p) {
     detalheP = p;
-    const l = linhasContado().find(x => x.p === p), c = conferencia && conferencia.itens.find(i => i[0] === p);
+    const l = linhasContado().find(x => x.p === p), c = conferencia && !conferencia.erro && conferencia.itens.find(i => i[0] === p);
     $('dNome').textContent = nomeDe(p, (l && l.d) || (c && c[1]));
     $('dEmb').hidden = !embDe(p); $('dEmb').textContent = embDe(p) ? 'Embalagem de ' + embDe(p) : '';
-    $('dCod').textContent = p;
+    $('dCod').textContent = 'código ' + p.slice(1);
     $('dTotais').innerHTML = 'Contado nesta contagem: <b>' + fmt(l ? l.q : 0) + ' emb.</b>' +
-      (c && c[5] !== 'NÃO CADASTRADO' && !$('telaConferencia').hidden ? ' · no sistema: <b>' + fmt(c[3]) + '</b>' : '');
+      (c && c[5] !== 'NÃO CADASTRADO' && aba !== 'contado' && !$('telaConferencia').hidden ? ' · no sistema: <b>' + fmt(c[3]) + '</b>' : '');
     const minhas = leituras.filter(x => x.produto === p);
     $('dLeituras').innerHTML = minhas.length ? minhas.map(x => {
       const fora = x.situacao === 'cancelada' || x.situacao === 'cancelando';
@@ -555,14 +609,16 @@ a{color:var(--blue)}
     $('detalhe').hidden = false;
   }
   $('dFechar').addEventListener('click', () => { $('detalhe').hidden = true; });
-  $('dMais').addEventListener('click', () => abrirPainel({ lido: '', produto: detalheP, lote: '' }));
+  $('detalhe').addEventListener('click', ev => { if (ev.target === $('detalhe')) $('detalhe').hidden = true; });   // tocar fora fecha
+  $('dMais').addEventListener('click', () => abrirQuantidade({ lido: '', produto: detalheP, lote: '' }));
   $('dLeituras').addEventListener('click', ev => {
     const b = ev.target.closest('button[data-id]'); if (!b) return;
     const l = leituras.find(x => x.id === b.dataset.id); if (!l) return;
     const naFila = fila.findIndex(f => f.id === l.id && f.acao === 'registrar');
     if (naFila >= 0) { fila.splice(naFila, 1); l.situacao = 'cancelada'; }
     else { fila.push({ acao: 'cancelar', id: l.id }); l.situacao = 'cancelando'; somarNoResumo(l.produto, l.descricao, -l.quantidade, -1, 0); }
-    guardar('fila', fila); salvarLeituras(); desenharContado(); abrirDetalhe(detalheP); enviarFila();
+    guardar('fila', fila); salvarLeituras(); desenharLeitura(); if (!$('telaConferencia').hidden) desenharConferencia();
+    abrirDetalhe(detalheP); enviarFila();
   });
   $('dZerar').addEventListener('click', async () => {
     const b = $('dZerar');
@@ -577,12 +633,11 @@ a{color:var(--blue)}
       await enviar({ acao: 'zerar', contagem: sessao.contagem, galpao: sessao.galpao, produto: detalheP });
       leituras.forEach(l => { if (l.produto === detalheP && l.situacao === 'enviada') l.situacao = 'cancelada'; });
       resumoServidor = resumoServidor.filter(r => r[0] !== detalheP);
-      salvarLeituras(); desenharContado(); $('detalhe').hidden = true;
-      if (!$('telaConferencia').hidden) carregarConferencia(); else atualizarResumo();
+      salvarLeituras(); desenharLeitura(); $('detalhe').hidden = true;
+      if (!$('telaConferencia').hidden) { if (aba === 'contado') { conferencia = null; desenharConferencia(); } else carregarConferencia(); }
+      atualizarResumo();
     } catch (e) { b.disabled = false; $('dZerarInfo').innerHTML = '<span class="erro">Não deu para zerar: ' + esc(e.message) + '</span>'; }
   });
-
-  function estado(t, alerta) { $('estadoTxt').textContent = t; $('estado').classList.toggle('alerta', !!alerta); }
 
   // ---------- início ----------
   (async () => {
@@ -590,18 +645,16 @@ a{color:var(--blue)}
     const leitor = await window.prepararLeitor();
     $('leitorInfo').textContent = 'Leitor: ' + leitor + '.';
     if (sessao && sessao.contagem.indexOf(hoje()) === 0) abrirContagem(); else telaInicio();
-    estado('Carregando o cadastro de produtos…');
+    avisar('Carregando o cadastro de produtos…');
     try {
       await carregarProdutos();
       const j = await pedir('ping');
       if (j.planilha) $('linkPlanilha').innerHTML = ' (<a href="' + esc(j.planilha) + '">abrir</a>)';
-      estado(Object.keys(produtos).length + ' produtos carregados. Toque em “Abrir câmera”.');
-      $('estadoInicio').textContent = '';
+      avisar(''); $('estadoInicio').textContent = '';
     } catch (e) {
-      estado('Não consegui falar com a planilha (' + e.message + '). As leituras ficam guardadas no celular e são enviadas quando voltar.', true);
+      avisar('Sem conexão com a planilha. As leituras ficam no celular e são enviadas quando voltar.');
       $('estadoInicio').textContent = 'Sem conexão com a planilha: ' + e.message;
     }
-    if (!$('telaContagem').hidden) desenharContado();
     enviarFila();
   })();
 }
