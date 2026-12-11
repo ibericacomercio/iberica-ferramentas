@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1412">
+<title>Contagem de estoque</title>
+<style>
+:root{--bg:#0f1412;--card:#18201c;--ink:#eef3f0;--fraco:#9fb0a7;--ok:#2fbf71;--erro:#ff6b5e;--aviso:#f5c451;--borda:#2a3530}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:12px 14px 48px}
+h1{font-size:21px;margin:4px 0}
+h2{font-size:16px;margin:22px 0 8px}
+p{margin:6px 0}
+.fraco{color:var(--fraco);font-size:14px}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 16px;min-height:48px;cursor:pointer;color:var(--ink);background:var(--card);border:1px solid var(--borda)}
+button:disabled{opacity:.45}
+.prim{background:var(--ok);color:#06170e;border:0}
+.larga{width:100%}
+input{font:inherit;font-size:17px;width:100%;padding:12px;border-radius:10px;border:1px solid var(--borda);background:var(--card);color:var(--ink)}
+.grade2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.escolha.on{background:var(--ok);color:#06170e;border-color:var(--ok)}
+.topo{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.topo b{font-size:15px}
+.camera{position:relative;width:100%;aspect-ratio:4/5;background:#000;border-radius:14px;overflow:hidden;margin-top:10px}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mira{position:absolute;left:10%;right:10%;top:12%;bottom:12%;border:3px solid rgba(255,255,255,.7);border-radius:10px;transition:border-color .15s}
+.mira.ok{border-color:var(--ok);box-shadow:0 0 0 9999px rgba(47,191,113,.2)}
+.dica{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;padding:0 10px}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:var(--fraco)}
+.barra{display:flex;gap:8px;margin-top:10px}
+.barra button{flex:1}
+.estado{margin-top:8px;font-size:13px;color:var(--fraco)}
+.estado.alerta{color:var(--aviso)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--borda);font-size:15px}
+li .q{font-weight:700;white-space:nowrap}
+li small{display:block;color:var(--fraco);font-size:12px}
+li button{min-height:38px;padding:6px 10px;font-size:13px}
+.cancelada{opacity:.45;text-decoration:line-through}
+.painel{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.folha{background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.cod{font-size:30px;font-weight:800}
+.desc{font-size:16px;margin:2px 0 4px}
+.aviso{color:var(--aviso);font-size:14px}
+.visor{font-size:40px;font-weight:800;text-align:right;padding:6px 12px;border:1px solid var(--borda);border-radius:12px;margin:10px 0;min-height:64px}
+.visor span{font-size:15px;color:var(--fraco);font-weight:500;margin-right:8px}
+.teclado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.teclado button{font-size:24px;min-height:56px}
+.erro{color:var(--erro)}
+a{color:var(--ok)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <!-- Sem chave -->
+  <section id="telaSemChave" hidden>
+    <h1>Contagem de estoque</h1>
+    <p>Abra esta página pelo link que você recebeu. Ele traz a chave de acesso.</p>
+  </section>
+
+  <!-- Início -->
+  <section id="telaInicio" hidden>
+    <h1>Contagem de estoque</h1>
+    <p class="fraco">Leia a etiqueta, informe quantas embalagens tem e confirme. As leituras vão para a planilha da contagem.</p>
+    <h2>Seu nome</h2>
+    <input id="nome" autocomplete="name" maxlength="40" placeholder="Nome de quem está contando">
+    <h2>Galpão</h2>
+    <div class="grade2"><button class="escolha" data-galpao="BRÁS">Brás</button><button class="escolha" data-galpao="MOOCA">Mooca</button></div>
+    <button class="prim larga" id="comecar" disabled>Começar contagem de hoje</button>
+    <button class="larga" id="continuar" style="margin-top:10px" hidden></button>
+    <p class="estado" id="estadoInicio"></p>
+  </section>
+
+  <!-- Contagem -->
+  <section id="telaContagem" hidden>
+    <div class="topo"><div><b id="tituloContagem"></b><div class="fraco" id="quem"></div></div><button id="sair">Trocar</button></div>
+    <div class="camera">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="mira" id="mira"></div>
+      <div class="vazio" id="vazio">Toque em “Abrir câmera”. O celular vai pedir permissão para usar a câmera.</div>
+      <div class="dica" id="dica" hidden>Encha o quadro com o código de barras, a uns 10 a 15 cm.</div>
+    </div>
+    <div class="barra"><button class="prim" id="abrir">Abrir câmera</button><button id="digitar">Digitar código</button></div>
+    <div class="estado" id="estado">Carregando…</div>
+
+    <h2>Contado nesta contagem</h2>
+    <p class="fraco" id="totalGeral"></p>
+    <ul id="resumo"></ul>
+    <div class="barra"><button id="atualizar">Atualizar</button><button id="verRecontar">O que recontar</button></div>
+    <div id="recontarBloco" hidden><h2>Para recontar</h2><p class="fraco" id="recontarInfo"></p><ul id="recontar"></ul></div>
+
+    <h2>Últimas leituras deste celular</h2>
+    <ul id="ultimas"></ul>
+    <p class="fraco" style="margin-top:16px">A análise completa fica na planilha da contagem, no computador<span id="linkPlanilha"></span>.</p>
+  </section>
+</main>
+
+<!-- Painel da quantidade -->
+<div class="painel" id="painel" hidden>
+  <div class="folha">
+    <div class="cod" id="pCod"></div>
+    <div class="desc" id="pDesc"></div>
+    <div class="aviso" id="pAviso"></div>
+    <div class="visor" id="visor"><span id="visorRotulo">Embalagens</span><b id="visorValor">0</b></div>
+    <div class="teclado" id="teclado"></div>
+    <div class="barra"><button id="pCancelar">Cancelar</button><button class="prim" id="pOk">OK</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="leitura.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const guardar = (k, v) => { try { localStorage.setItem('ctg.' + k, JSON.stringify(v)); } catch (e) {} };
+  const ler = (k, padrao) => { try { const v = localStorage.getItem('ctg.' + k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } };
+  const fmt = n => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  const hoje = () => { const d = new Date(); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); };
+  const novoId = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+
+  // ---------- chave e endereço do serviço (vêm no link: #k=...&s=...) ----------
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.get('k')) guardar('chave', hash.get('k'));
+  if (hash.get('s')) guardar('servico', hash.get('s'));
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  const CHAVE = ler('chave', ''), SERVICO = ler('servico', '');
+
+  let produtos = {};                       // P01360 -> [descrição, embalagem, unidade, desativado]
+  let sessao = ler('sessao', null);        // {contagem, galpao, operador}
+  let leituras = [];                       // deste celular, nesta contagem
+  let fila = ler('fila', []);              // leituras ainda não gravadas na planilha
+  let resumoServidor = [];
+
+  // ---------- conversa com a planilha ----------
+  async function pedir(acao, params) {
+    const u = SERVICO + '?acao=' + acao + '&chave=' + encodeURIComponent(CHAVE) +
+      Object.entries(params || {}).map(([k, v]) => '&' + k + '=' + encodeURIComponent(v)).join('');
+    const r = await fetch(u, { cache: 'no-store' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.erro || 'Erro na planilha');
+    return j;
+  }
+  async function enviar(dados) {
+    const r = await fetch(SERVICO, { method: 'POST', body: JSON.stringify(Object.assign({ chave: CHAVE }, dados)) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.erro || 'Erro na planilha');
+    return j;
+  }
+
+  async function carregarProdutos() {
+    const cache = ler('produtos', null);
+    if (cache && cache.dia === hoje()) { produtos = cache.mapa; return; }
+    try {
+      const j = await pedir('produtos');
+      produtos = {};
+      j.produtos.forEach(p => { produtos[p[0]] = [p[1], p[2], p[3], p[4]]; });
+      guardar('produtos', { dia: hoje(), mapa: produtos });
+    } catch (e) {
+      if (cache) produtos = cache.mapa;
+      throw e;
+    }
+  }
+
+  // ---------- telas ----------
+  function mostrar(tela) { ['telaSemChave', 'telaInicio', 'telaContagem'].forEach(t => { $(t).hidden = t !== tela; }); }
+
+  let galpaoEscolhido = '';
+  function telaInicio() {
+    mostrar('telaInicio');
+    $('nome').value = ler('nome', '');
+    document.querySelectorAll('.escolha').forEach(b => b.classList.toggle('on', b.dataset.galpao === galpaoEscolhido));
+    $('comecar').disabled = !($('nome').value.trim() && galpaoEscolhido);
+    const ant = ler('sessao', null);
+    $('continuar').hidden = !ant;
+    if (ant) $('continuar').textContent = 'Continuar contagem ' + ant.contagem;
+  }
+  document.querySelectorAll('.escolha').forEach(b => b.addEventListener('click', () => { galpaoEscolhido = b.dataset.galpao; telaInicio(); }));
+  $('nome').addEventListener('input', () => { guardar('nome', $('nome').value); $('comecar').disabled = !($('nome').value.trim() && galpaoEscolhido); });
+  $('comecar').addEventListener('click', () => {
+    sessao = { contagem: hoje() + ' ' + galpaoEscolhido, galpao: galpaoEscolhido, operador: $('nome').value.trim().toUpperCase() };
+    guardar('sessao', sessao);
+    abrirContagem();
+  });
+  $('continuar').addEventListener('click', () => { sessao = ler('sessao', null); if (sessao) abrirContagem(); });
+  $('sair').addEventListener('click', () => { pararCamera(); telaInicio(); });
+
+  function abrirContagem() {
+    mostrar('telaContagem');
+    $('tituloContagem').textContent = 'Contagem ' + sessao.contagem;
+    $('quem').textContent = sessao.operador;
+    leituras = ler('leituras.' + sessao.contagem, []);
+    desenharUltimas(); desenharResumo();
+    atualizarResumo();
+  }
+
+  // ---------- câmera ----------
+  const video = $('video'), mira = $('mira'), quadro = document.createElement('canvas');
+  const ctx = quadro.getContext('2d', { willReadFrequently: true });
+  let fluxo = null, rodando = false, ocupado = false, pausaAte = 0, audio = null, nomeLeitor = '';
+
+  async function abrirCamera() {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { estado('Este navegador não libera a câmera. No iPhone, abra pelo Safari; no Android, pelo Chrome.', true); return; }
+    try {
+      fluxo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      video.srcObject = fluxo; await video.play();
+      $('vazio').hidden = true; $('dica').hidden = false; $('abrir').hidden = true;
+      rodando = true; laco();
+      estado('Lendo com ' + nomeLeitor + '. Aponte para o código de barras.');
+    } catch (e) {
+      estado('A câmera não abriu (' + (e.name || e) + '). Se a permissão foi negada, libere nos ajustes do navegador e recarregue a página.', true);
+    }
+  }
+  function pararCamera() {
+    rodando = false;
+    if (fluxo) { fluxo.getTracks().forEach(t => t.stop()); fluxo = null; }
+    $('vazio').hidden = false; $('dica').hidden = true; $('abrir').hidden = false;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && rodando) pararCamera(); });
+  $('abrir').addEventListener('click', abrirCamera);
+
+  async function laco() {
+    if (!rodando) return;
+    if (!ocupado && $('painel').hidden && performance.now() >= pausaAte && video.readyState >= 2 && video.videoWidth) {
+      ocupado = true;
+      try {
+        const vw = video.videoWidth, vh = video.videoHeight, cw = vw * 0.85, ch = vh * 0.8;
+        const k = Math.min(1, 1280 / Math.max(cw, ch));
+        quadro.width = Math.round(cw * k); quadro.height = Math.round(ch * k);
+        ctx.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, quadro.width, quadro.height);
+        const r = await window.lerQuadro(quadro);
+        if (r) lido(r.texto);
+      } catch (e) {}
+      ocupado = false;
+    }
+    setTimeout(laco, 80);
+  }
+  function bip() {
+    try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 1400; g.gain.value = 0.15;
+      o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.12); } catch (e) {}
+  }
+  function lido(texto) {
+    const i = window.interpretarCodigo(texto);
+    mira.classList.add('ok'); setTimeout(() => mira.classList.remove('ok'), 600); bip();
+    if (!i.valido) { estado('Código lido fora do padrão da etiqueta: ' + i.bruto, true); pausaAte = performance.now() + 1500; return; }
+    abrirPainel({ lido: i.bruto, produto: i.produto, lote: i.lote });
+  }
+
+  // ---------- painel da quantidade (e da digitação do código) ----------
+  let atual = null, valor = '', modo = 'qtd';
+  const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
+  $('teclado').innerHTML = teclas.map(t => '<button data-t="' + t + '">' + t + '</button>').join('');
+  $('teclado').addEventListener('click', ev => {
+    const t = ev.target.closest('button'); if (!t) return;
+    const k = t.dataset.t;
+    if (k === '⌫') valor = valor.slice(0, -1);
+    else if (k === ',') { if (modo === 'qtd' && valor && valor.indexOf(',') < 0) valor += ','; }
+    else if (valor.length < (modo === 'cod' ? 5 : 7)) valor = (modo === 'qtd' && valor === '0' ? '' : valor) + k;
+    desenharVisor();
+  });
+  function desenharVisor() {
+    $('visorRotulo').textContent = modo === 'cod' ? 'Código P' : 'Embalagens';
+    $('visorValor').textContent = valor || (modo === 'cod' ? '_____' : '0');
+    $('pOk').disabled = modo === 'cod' ? valor.length !== 5 : !valor || valor.endsWith(',');
+  }
+  function abrirPainel(item) {
+    atual = item; valor = ''; modo = 'qtd';
+    const p = produtos[item.produto];
+    const ja = totalDoProduto(item.produto);
+    $('pCod').textContent = item.produto + (item.lote ? '  ·  lote ' + item.lote : '');
+    $('pDesc').textContent = p ? p[0] : 'Produto não encontrado no cadastro';
+    $('pAviso').textContent = !p ? 'Pode gravar assim mesmo; a planilha vai marcar como não cadastrado.' :
+      (p[3] ? 'Este produto está desativado no cadastro. ' : '') + (ja ? 'Já contado nesta contagem: ' + fmt(ja) + ' emb. Esta leitura soma.' : '');
+    $('painel').hidden = false; desenharVisor();
+  }
+  $('digitar').addEventListener('click', () => {
+    atual = null; valor = ''; modo = 'cod';
+    $('pCod').textContent = 'Digitar código'; $('pDesc').textContent = 'Os 5 números do código do produto, sem o P.'; $('pAviso').textContent = '';
+    $('painel').hidden = false; desenharVisor();
+  });
+  $('pCancelar').addEventListener('click', () => { $('painel').hidden = true; pausaAte = performance.now() + 800; });
+  $('pOk').addEventListener('click', () => {
+    if (modo === 'cod') { abrirPainel({ lido: '', produto: 'P' + valor, lote: '' }); return; }
+    const qtd = Number(valor.replace(',', '.'));
+    const p = produtos[atual.produto];
+    const l = { id: novoId(), contagem: sessao.contagem, galpao: sessao.galpao, operador: sessao.operador,
+      lido: atual.lido, produto: atual.produto, lote: atual.lote, descricao: p ? p[0] : '', quantidade: qtd,
+      hora: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), situacao: 'pendente' };
+    leituras.unshift(l); salvarLeituras();
+    fila.push(Object.assign({ acao: 'registrar' }, l)); guardar('fila', fila);
+    $('painel').hidden = true; pausaAte = performance.now() + 1200;
+    desenharUltimas(); desenharResumo(); enviarFila();
+  });
+
+  // ---------- envio (com fila: sem internet, guarda e tenta de novo) ----------
+  let enviando = false;
+  async function enviarFila() {
+    if (enviando || !fila.length) { mostrarFila(); return; }
+    enviando = true;
+    while (fila.length) {
+      const item = fila[0];
+      try {
+        const d = Object.assign({}, item); delete d.hora; delete d.situacao;
+        await enviar(d);
+        fila.shift(); guardar('fila', fila);
+        const l = leituras.find(x => x.id === item.id);
+        if (l && item.acao === 'registrar' && l.situacao === 'pendente') l.situacao = 'enviada';
+        if (l && item.acao === 'cancelar') l.situacao = 'cancelada';
+        salvarLeituras();
+      } catch (e) {
+        if (/inválid|não encontrada|desconhecida/i.test(e.message)) {     // erro de dado: não adianta repetir
+          fila.shift(); guardar('fila', fila);
+          const l = leituras.find(x => x.id === item.id); if (l) l.situacao = 'erro: ' + e.message;
+          salvarLeituras();
+          continue;
+        }
+        break;                                                          // sem internet ou planilha ocupada
+      }
+    }
+    enviando = false; desenharUltimas(); mostrarFila();
+    if (!fila.length) atualizarResumo();
+  }
+  function mostrarFila() {
+    if (fila.length) estado(fila.length + (fila.length > 1 ? ' leituras aguardando' : ' leitura aguardando') + ' envio. Tentando de novo…', true);
+    else if (rodando) estado('Tudo gravado na planilha. Lendo com ' + nomeLeitor + '.');
+    else estado('Tudo gravado na planilha.');
+  }
+  setInterval(enviarFila, 10000);
+  window.addEventListener('online', enviarFila);
+
+  // ---------- desfazer e recontar ----------
+  function salvarLeituras() { if (sessao) guardar('leituras.' + sessao.contagem, leituras.slice(0, 300)); }
+  $('ultimas').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-id]'); if (!b) return;
+    const l = leituras.find(x => x.id === b.dataset.id); if (!l) return;
+    const naFila = fila.findIndex(f => f.id === l.id && f.acao === 'registrar');
+    if (naFila >= 0) { fila.splice(naFila, 1); guardar('fila', fila); l.situacao = 'cancelada'; }
+    else { fila.push({ acao: 'cancelar', id: l.id }); guardar('fila', fila); l.situacao = 'cancelando'; }
+    salvarLeituras(); desenharUltimas(); desenharResumo(); enviarFila();
+  });
+  $('recontar').addEventListener('click', async ev => {
+    const b = ev.target.closest('button[data-p]'); if (!b) return;
+    if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Confirmar: zerar'; return; }
+    b.disabled = true;
+    try {
+      const j = await enviar({ acao: 'zerar', contagem: sessao.contagem, galpao: sessao.galpao, produto: b.dataset.p });
+      leituras.forEach(l => { if (l.produto === b.dataset.p && l.situacao === 'enviada') l.situacao = 'cancelada'; });
+      salvarLeituras(); desenharUltimas();
+      b.closest('li').innerHTML = '<span>' + esc(b.dataset.p) + ' zerado (' + j.canceladas + ' leituras canceladas). Conte de novo.</span>';
+      atualizarResumo();
+    } catch (e) { b.disabled = false; estado('Não deu para zerar: ' + e.message, true); }
+  });
+
+  // ---------- resumo ----------
+  function totalDoProduto(p) {
+    const s = resumoServidor.find(r => r[0] === p);
+    return (s ? s[2] : 0) + fila.filter(f => f.acao === 'registrar' && f.produto === p).reduce((a, f) => a + f.quantidade, 0);
+  }
+  function desenharResumo() {
+    const mapa = {};
+    resumoServidor.forEach(r => { mapa[r[0]] = { d: r[1], q: r[2], n: r[3] }; });
+    fila.filter(f => f.acao === 'registrar').forEach(f => {
+      if (!mapa[f.produto]) mapa[f.produto] = { d: f.descricao, q: 0, n: 0 };
+      mapa[f.produto].q += f.quantidade; mapa[f.produto].n++;
+    });
+    const itens = Object.keys(mapa).sort((a, b) => String(mapa[a].d).localeCompare(String(mapa[b].d)));
+    $('totalGeral').textContent = itens.length ? itens.length + ' produtos · inclui as leituras de todos os celulares nesta contagem' : 'Nada contado ainda.';
+    $('resumo').innerHTML = itens.map(p => '<li><span>' + esc(mapa[p].d || 'Não cadastrado') + '<small>' + esc(p) + ' · ' +
+      mapa[p].n + (mapa[p].n > 1 ? ' leituras' : ' leitura') + '</small></span><span class="q">' + fmt(mapa[p].q) + ' emb.</span></li>').join('');
+  }
+  async function atualizarResumo() {
+    if (!sessao) return;
+    try { const j = await pedir('resumo', { contagem: sessao.contagem }); resumoServidor = j.resumo; desenharResumo(); }
+    catch (e) { if (!fila.length) estado('Sem conexão com a planilha agora (' + e.message + ').', true); }
+  }
+  $('atualizar').addEventListener('click', () => { atualizarResumo(); enviarFila(); });
+  $('verRecontar').addEventListener('click', async () => {
+    $('recontarBloco').hidden = false; $('recontarInfo').textContent = 'Comparando com o estoque do sistema…'; $('recontar').innerHTML = '';
+    try {
+      const j = await pedir('divergencias', { contagem: sessao.contagem });
+      const d = j.divergencias;
+      $('recontarInfo').textContent = d.itens.length ? 'Estoque do sistema calculado em ' + d.hora + '. O que mudou depois disso também aparece aqui.'
+        : 'Tudo o que foi contado bate com o sistema (calculado em ' + d.hora + ').';
+      $('recontar').innerHTML = d.itens.map(i => '<li><span>' + esc(i[1] || i[0]) + '<small>' + esc(i[0]) + ' · contado ' + fmt(i[2]) +
+        (i[3] === null || i[3] === '' ? ' · ' + esc(i[5]) : ' · sistema ' + fmt(i[3]) + ' · diferença ' + fmt(i[4])) + '</small></span>' +
+        '<button data-p="' + esc(i[0]) + '">Zerar e recontar</button></li>').join('');
+    } catch (e) { $('recontarInfo').textContent = 'Não deu para comparar agora: ' + e.message; }
+  });
+
+  function desenharUltimas() {
+    $('ultimas').innerHTML = leituras.length ? leituras.slice(0, 25).map(l => {
+      const cancel = l.situacao === 'cancelada' || l.situacao === 'cancelando';
+      const p = produtos[l.produto];
+      return '<li class="' + (cancel ? 'cancelada' : '') + '"><span>' + esc(p ? p[0] : l.produto) + '<small>' + esc(l.produto) + ' · ' + esc(l.hora) +
+        ' · ' + esc(l.situacao === 'enviada' ? 'gravada' : l.situacao) + '</small></span><span class="q">' + fmt(l.quantidade) + '</span>' +
+        (cancel || /^erro/.test(l.situacao) ? '' : '<button data-id="' + esc(l.id) + '">Desfazer</button>') + '</li>';
+    }).join('') : '<li><span class="fraco">Nenhuma leitura ainda.</span></li>';
+  }
+  function estado(t, alerta) { $('estado').textContent = t; $('estado').classList.toggle('alerta', !!alerta); }
+
+  // ---------- início ----------
+  (async () => {
+    if (!CHAVE || !SERVICO) { mostrar('telaSemChave'); return; }
+    nomeLeitor = await window.prepararLeitor();
+    if (sessao && sessao.contagem.indexOf(hoje()) === 0) abrirContagem(); else telaInicio();
+    estado('Carregando o cadastro de produtos…');
+    try {
+      await carregarProdutos();
+      const j = await pedir('ping');
+      if (j.planilha) $('linkPlanilha').innerHTML = ' (<a href="' + esc(j.planilha) + '">abrir</a>)';
+      estado(Object.keys(produtos).length + ' produtos carregados. Toque em “Abrir câmera”.');
+      $('estadoInicio').textContent = '';
+    } catch (e) {
+      estado('Não consegui falar com a planilha (' + e.message + '). As leituras ficam guardadas no celular e são enviadas quando voltar.', true);
+      $('estadoInicio').textContent = 'Sem conexão com a planilha: ' + e.message;
+    }
+    if (!$('telaContagem').hidden) { desenharUltimas(); desenharResumo(); }
+    enviarFila();
+  })();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+/* Leitura de código de barras de um quadro da câmera.
+   Android (Chrome): usa o leitor do próprio navegador (BarcodeDetector), que é rápido e acha o código em
+   qualquer posição. iPhone (Safari) e onde o navegador não tem leitor: usa a ZXing.
+   Etiqueta da Ibérica: Code 39, só números, impresso na vertical. 5 primeiros dígitos = código do produto
+   (no COP com P na frente); o resto = lote (no COP com D na frente). */
+(function () {
+  var FORMATOS_NATIVOS = ['code_39', 'code_128', 'ean_13', 'ean_8', 'itf'];
+  var nativo = null;           // BarcodeDetector, quando existe e lê Code 39
+  var usarNativo = false;
+
+  window.prepararLeitor = function () {
+    if (!('BarcodeDetector' in window) || !window.BarcodeDetector.getSupportedFormats) return Promise.resolve(nomeLeitor());
+    return window.BarcodeDetector.getSupportedFormats().then(function (f) {
+      var aceitos = FORMATOS_NATIVOS.filter(function (x) { return f.indexOf(x) >= 0; });
+      if (aceitos.indexOf('code_39') >= 0) { nativo = new window.BarcodeDetector({ formats: aceitos }); usarNativo = true; }
+      return nomeLeitor();
+    }).catch(function () { return nomeLeitor(); });
+  };
+  function nomeLeitor() { return usarNativo ? 'leitor do navegador' : (window.ZXing ? 'ZXing' : 'nenhum'); }
+
+  /* ---------- ZXing ---------- */
+  var Z = window.ZXing, leitor = null, giro = document.createElement('canvas'), faixa = document.createElement('canvas'), vez = 0;
+  if (Z) {
+    var dicas = new Map();
+    dicas.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.CODE_128,
+      Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.ITF]);
+    dicas.set(Z.DecodeHintType.TRY_HARDER, true);
+    leitor = new Z.MultiFormatReader();
+    leitor.setHints(dicas);
+  }
+  function tentar(canvas) {
+    try {
+      var bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)));
+      var r = leitor.decode(bmp);
+      return { texto: r.getText(), formato: Z.BarcodeFormat[r.getBarcodeFormat()] };
+    } catch (e) { return null; } finally { leitor.reset(); }
+  }
+  function girar(canvas) {
+    giro.width = canvas.height; giro.height = canvas.width;
+    var g = giro.getContext('2d', { willReadFrequently: true });
+    g.setTransform(1, 0, 0, 1, 0, 0); g.translate(giro.width, 0); g.rotate(Math.PI / 2); g.drawImage(canvas, 0, 0);
+    return giro;
+  }
+  function pedaco(canvas, inicio) {   // faixa de 45% da altura: a ZXing só procura perto do meio da imagem
+    faixa.width = canvas.width; faixa.height = Math.round(canvas.height * 0.45);
+    faixa.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, Math.round(canvas.height * inicio),
+      canvas.width, faixa.height, 0, 0, faixa.width, faixa.height);
+    return faixa;
+  }
+  window.lerCanvas = function (canvas) {   // ZXing, síncrono
+    if (!leitor) return null;
+    var r = tentar(canvas); if (r) return r;
+    var deitado = girar(canvas);
+    r = tentar(deitado); if (r) return r;
+    var pos = [0, 0.55, 0.275], p = pos[vez % 3], base = (Math.floor(vez / 3) % 2) ? deitado : canvas;
+    vez++;
+    return tentar(pedaco(base, p));
+  };
+
+  /* ---------- leitura de um quadro: nativo primeiro, ZXing se não houver ---------- */
+  window.lerQuadro = function (canvas) {
+    if (usarNativo) {
+      return nativo.detect(canvas).then(function (achados) {
+        if (achados && achados.length) return { texto: achados[0].rawValue, formato: achados[0].format };
+        return null;
+      }).catch(function () { usarNativo = false; return window.lerCanvas(canvas); });
+    }
+    return Promise.resolve(window.lerCanvas(canvas));
+  };
+
+  window.interpretarCodigo = function (texto) {
+    var t = String(texto || '').replace(/\*/g, '').trim();
+    if (!/^\d{6,}$/.test(t)) return { valido: false, bruto: t };
+    return { valido: true, bruto: t, produto: 'P' + t.slice(0, 5), lote: 'D' + t.slice(5) };
+  };
+})();
