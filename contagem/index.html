@@ -144,8 +144,9 @@ a{color:var(--blue)}
     <h1>Contagem de estoque</h1>
     <p class="mut">Bipe a etiqueta, informe quantas embalagens tem e confirme.</p>
     <div class="card">
-      <label for="nome" style="margin-top:0">Seu nome</label>
-      <input id="nome" autocomplete="name" maxlength="40" placeholder="Quem está contando">
+      <label for="cpf" style="margin-top:0">Seu CPF</label>
+      <input id="cpf" type="text" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="Só os números">
+      <p class="mut" id="quemSou" style="margin-top:6px"></p>
       <label>Galpão</label>
       <div class="grade2"><button class="escolha" data-galpao="BRÁS">Brás</button><button class="escolha" data-galpao="MOOCA">Mooca</button></div>
       <p class="mut" id="cicloInfo" style="margin-top:14px"></p>
@@ -250,7 +251,8 @@ a{color:var(--blue)}
   const CHAVE = ler('chave', ''), SERVICO = ler('servico', '');
 
   let produtos = {};                       // P01360 -> [descrição, embalagem, unidade, desativado]
-  let sessao = ler('sessao', null);        // {contagem, galpao, operador}
+  let sessao = ler('sessao', null);        // {contagem, galpao, operador, cpf, responsavel}
+  let pessoa = ler('pessoa', null);        // {cpf, nome}: quem conta neste celular (o nome vem da aba CONTADORES)
   let leituras = [];                       // deste celular, nesta contagem
   let fila = ler('fila', []);              // ainda não gravadas na planilha
   let resumoServidor = [];                 // [produto, descrição, quantidade, leituras, última leitura (ms)]
@@ -311,13 +313,14 @@ a{color:var(--blue)}
   const nomeCiclo = c => nomeGalpao(c.galpao) + ' · ' + c.id.slice(0, 10) + (/ \d+$/.test(c.id) ? ' (' + c.id.match(/(\d+)$/)[1] + 'ª)' : '');
   function telaInicio(aviso) {
     mostrar('telaInicio');
-    if (!$('nome').value) $('nome').value = ler('nome', '');
+    if (!$('cpf').value && pessoa) $('cpf').value = pessoa.cpf;
+    $('quemSou').textContent = pessoa ? 'Contando como ' + pessoa.nome + '.' : '';
     if (aviso !== undefined) $('estadoInicio').textContent = aviso;
     desenharInicio();
   }
   function desenharInicio() {
     document.querySelectorAll('.escolha').forEach(b => b.classList.toggle('on', b.dataset.galpao === galpaoEscolhido));
-    const temNome = !!$('nome').value.trim();
+    const temNome = !!pessoa;
     if (!galpaoEscolhido) { $('cicloInfo').textContent = ''; $('comecar').textContent = 'Escolha o galpão'; $('comecar').disabled = true; return; }
     if (cicloDoGalpao === 'carregando') { $('cicloInfo').textContent = 'Vendo se há contagem aberta no ' + nomeGalpao(galpaoEscolhido) + '…'; $('comecar').disabled = true; return; }
     if (cicloDoGalpao && cicloDoGalpao.id) {
@@ -336,14 +339,29 @@ a{color:var(--blue)}
     if (n === consultaGalpao) desenharInicio();
   }
   document.querySelectorAll('.escolha').forEach(b => b.addEventListener('click', () => { galpaoEscolhido = b.dataset.galpao; consultarGalpao(); }));
-  $('nome').addEventListener('input', () => { guardar('nome', $('nome').value); desenharInicio(); });
+  // CPF: com 11 números, a planilha devolve o nome (aba CONTADORES). Vai por POST, para o CPF não ir no endereço.
+  let consultaCpf = 0;
+  $('cpf').addEventListener('input', async () => {
+    const c = $('cpf').value.replace(/\D/g, ''), n = ++consultaCpf;
+    if (pessoa && pessoa.cpf !== c) { pessoa = null; guardar('pessoa', null); }
+    $('quemSou').textContent = ''; desenharInicio();
+    if (c.length !== 11) { if (c.length > 11) $('quemSou').textContent = 'O CPF tem 11 números.'; return; }
+    $('quemSou').textContent = 'Conferindo o CPF…';
+    try {
+      const j = await enviar({ acao: 'pessoa', cpf: c });
+      if (n !== consultaCpf) return;
+      pessoa = { cpf: c, nome: j.nome }; guardar('pessoa', pessoa);
+      $('quemSou').textContent = 'Contando como ' + j.nome + '.'; $('cpf').blur();
+    } catch (e) { if (n === consultaCpf) $('quemSou').textContent = e.message; }
+    desenharInicio();
+  });
   $('comecar').addEventListener('click', async () => {
-    const operador = $('nome').value.trim().toUpperCase();
+    if (!pessoa) return;
     $('comecar').disabled = true; $('estadoInicio').textContent = '';
     try {
-      const j = await enviar({ acao: 'abrir', galpao: galpaoEscolhido, operador: operador });
+      const j = await enviar({ acao: 'abrir', galpao: galpaoEscolhido, cpf: pessoa.cpf });
       const c = j.contagem;
-      sessao = { contagem: c.id, galpao: c.galpao, operador: operador, responsavel: c.responsavel, inicio: c.inicio };
+      sessao = { contagem: c.id, galpao: c.galpao, operador: pessoa.nome, cpf: pessoa.cpf, responsavel: c.responsavel, inicio: c.inicio };
       guardar('sessao', sessao); abrirContagem();
     } catch (e) { $('estadoInicio').textContent = 'Não deu para começar: ' + e.message; desenharInicio(); }
   });
@@ -489,7 +507,7 @@ a{color:var(--blue)}
       abrirQuantidade({ lido: '', produto: cod, lote: '' }); return;
     }
     const qtd = parseFloat(inQtd.value.replace(',', '.')), p = produtos[atual.produto];
-    const l = { id: novoId(), contagem: sessao.contagem, galpao: sessao.galpao, operador: sessao.operador,
+    const l = { id: novoId(), contagem: sessao.contagem, galpao: sessao.galpao, operador: sessao.operador, cpf: sessao.cpf,
       lido: atual.lido, produto: atual.produto, lote: atual.lote, descricao: p ? p[0] : '', quantidade: qtd, ts: Date.now(),
       hora: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), situacao: 'pendente' };
     leituras.unshift(l); salvarLeituras();
@@ -521,7 +539,7 @@ a{color:var(--blue)}
           leituras.forEach(x => { if (x.situacao === 'pendente') x.situacao = 'não gravada: contagem encerrada'; }); salvarLeituras();
           contagemEncerrada(sessao ? { id: sessao.contagem, galpao: sessao.galpao } : null, ' O que foi bipado depois disso não entrou nela.'); return;
         }
-        if (/inválid|não encontrada|desconhecida/i.test(e.message)) {     // erro de dado: não adianta repetir
+        if (/inválid|não encontrada|desconhecida|CPF/i.test(e.message)) { // erro de dado: não adianta repetir
           fila.shift(); guardar('fila', fila);
           const l = leituras.find(x => x.id === item.id); if (l) l.situacao = 'erro: ' + e.message;
           salvarLeituras(); continue;
@@ -615,7 +633,7 @@ a{color:var(--blue)}
     b.disabled = true; b.textContent = 'Encerrando e conferindo…';
     try {
       await enviarFila();
-      const j = await enviar({ acao: 'encerrar', contagem: sessao.contagem, operador: sessao.operador });
+      const j = await enviar({ acao: 'encerrar', contagem: sessao.contagem, cpf: sessao.cpf });
       encerradaAqui = true; sessaoEncerrada = j.contagem; pararCamera();
       $('blocoEncerrar').hidden = true; $('novaContagem').hidden = false;
       $('confContagem').textContent = nomeCiclo(j.contagem) + ' · encerrada';
@@ -663,7 +681,7 @@ a{color:var(--blue)}
           const cor = ok ? ' ok' : i[5] === 'EM MOVIMENTAÇÃO' || i[5] === 'AGUARDANDO REGISTRO' || i[5] === 'ESTOQUE MUDOU ENTRE AS BIPAGENS' ? ' mov' : i[5] === 'DIVERGÊNCIA CONFIRMADA' ? ' conf' : '';
           const dif = nc ? '–' : '<span class="dif' + cor + '">' + (Math.abs(i[4]) < 0.005 ? '0' : (i[4] > 0 ? '+' : '') + fmt(i[4])) + '</span>';
           return '<tr data-p="' + esc(i[0]) + '"><td><span class="nome">' + esc(nomeDe(i[0], i[1])) + '</span><small>' +
-            (embDe(i[0]) ? 'emb. ' + esc(embDe(i[0])) : 'código ' + esc(i[0].slice(1))) + (SIT[i[5]] ? ' · <b>' + esc(SIT[i[5]]) + '</b>' : '') + '</small></td>' +
+            (embDe(i[0]) ? 'emb. ' + esc(embDe(i[0])) : 'código ' + esc(i[0].slice(1))) + (SIT[i[5]] ? ' · <b>' + esc(SIT[i[5]]) + '</b>' : '') + (i[8] ? '<br>' + esc(i[8]) : '') + '</small></td>' +
             '<td class="n">' + fmt(i[2]) + '</td><td class="n">' + (nc ? '–' : fmt(i[3])) + '</td><td class="n">' + dif + '</td></tr>';
         }).join('');
       }
@@ -735,6 +753,7 @@ a{color:var(--blue)}
     if (!CHAVE || !SERVICO) { mostrar('telaSemChave'); return; }
     const leitor = await window.prepararLeitor();
     $('leitorInfo').textContent = 'Leitor: ' + leitor + '.';
+    if (sessao && sessao.contagem && !sessao.cpf) { sessao = null; guardar('sessao', null); }   // sessão de antes do CPF
     if (sessao && sessao.contagem) {
       try {
         const j = await pedir('aberta', { galpao: sessao.galpao });
