@@ -147,7 +147,7 @@ button .gira{display:inline-block;vertical-align:-4px;margin-right:8px}
   padding:calc(10px + env(safe-area-inset-top)) 10px 10px}
 .cartao{background:var(--card);width:100%;max-width:540px;border-radius:18px;padding:16px 14px 14px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
 .painel.baixo{align-items:flex-end;padding:0}
-.folha{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
+.folha{background:var(--card);width:100%;max-width:560px;max-height:92vh;max-height:min(90dvh,calc(100% - 12px));overflow:auto;-webkit-overflow-scrolling:touch;border-radius:20px 20px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
 .pNome{font-size:21px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
 .pLinha{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .emb{display:inline-block;background:var(--green-bg);color:var(--green-tx);font-weight:600;font-size:16px;padding:4px 12px;border-radius:10px}
@@ -201,7 +201,7 @@ a{color:var(--blue)}
     </header>
     <div class="placar" id="placar">
       <button data-f="contado"><b id="nContado">0</b><span>Contados</span></button>
-      <button data-f="ok" class="p-ok"><b id="nOk">–</b><span>Conferem</span></button>
+      <button data-f="ok" class="p-ok"><b id="nOk">–</b><span>Corretos</span></button>
       <button data-f="recontar" class="p-rec"><b id="nRecontar">–</b><span>Para recontar</span></button>
       <button data-f="conf" class="p-conf"><b id="nConf">–</b><span>Divergência confirmada</span></button>
     </div>
@@ -316,7 +316,7 @@ a{color:var(--blue)}
     'DIVERGÊNCIA CONFIRMADA': 'divergência confirmada na recontagem', 'EM MOVIMENTAÇÃO': 'em movimentação: não vale para ajuste',
     'AGUARDANDO REGISTRO': 'aguardando o próximo registro do sistema', 'ESTOQUE MUDOU ENTRE AS BIPAGENS': 'o estoque do sistema mudou entre as bipagens: não vale para ajuste',
     'NÃO CADASTRADO': 'sem cadastro' };
-  const paraRecontar = i => i[5] === 'RECONTAR' || i[5] === 'CONTAGENS DIFERENTES' || /^BIPADO POR /.test(i[8] || '');   // bipado por mais de uma pessoa também vai para recontar (Luis, 16/12/2026)
+  const paraRecontar = i => i[5] === 'RECONTAR' || i[5] === 'CONTAGENS DIFERENTES' || /BIPADO POR /.test(i[8] || '');   // bipado por mais de uma pessoa também vai para recontar (Luis, 16/12/2026)
 
   const nomeDe = (p, reserva) => (produtos[p] && produtos[p][0]) || reserva || 'Produto não cadastrado';
   function embDe(p) {
@@ -694,7 +694,12 @@ a{color:var(--blue)}
   let sessaoEncerrada = null;
   $('encerrar').addEventListener('click', async () => {
     const b = $('encerrar');
-    if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Confirmar: encerrar a contagem'; $('encerrarInfo').textContent = 'Depois de encerrada, nada mais entra nela, de nenhum celular. A planilha faz a comparação final (pode levar até um minuto).'; return; }
+    if (b.dataset.conf !== '1') {
+      b.dataset.conf = '1'; b.textContent = pendentesRecontar ? 'Encerrar mesmo assim' : 'Confirmar: encerrar a contagem';
+      $('encerrarInfo').textContent = (pendentesRecontar ? 'Se encerrar agora, ' + (pendentesRecontar > 1 ? 'esses ' + pendentesRecontar + ' produtos vão' : 'esse produto vai') + ' para a planilha com a contagem que existe, marcado como "encerrada sem recontagem". ' : '') +
+        'Depois de encerrada, nada mais entra nela, de nenhum celular. A planilha faz a comparação final (pode levar até um minuto).';
+      return;
+    }
     b.disabled = true; b.textContent = 'Encerrando e conferindo…';
     try {
       await enviarFila();
@@ -722,18 +727,19 @@ a{color:var(--blue)}
   });
   $('confTabela').addEventListener('click', ev => { const li = ev.target.closest('li[data-p]'); if (li) abrirDetalhe(li.dataset.p); });
   // Etiquetas de cada produto: o que está acontecendo com ele (situação da comparação e se já foi recontado).
-  const TAG = { 'OK': ['ok', 'Confere com o sistema'], 'RECONTAR': ['rec', 'Para recontar'], 'CONTAGENS DIFERENTES': ['rec', 'Recontar de novo: deu outro número'],
+  const TAG = { 'OK': ['ok', 'Correto'], 'RECONTAR': ['rec', 'Para recontar'], 'CONTAGENS DIFERENTES': ['rec', 'Recontar de novo: deu outro número'],
     'DIVERGÊNCIA CONFIRMADA': ['conf', 'Divergência confirmada'], 'EM MOVIMENTAÇÃO': ['mov', 'Em movimentação'], 'AGUARDANDO REGISTRO': ['mov', 'Aguardando o sistema'],
     'ESTOQUE MUDOU ENTRE AS BIPAGENS': ['mov', 'Estoque mudou durante a contagem'], 'NÃO CADASTRADO': ['', 'Sem cadastro'] };
   function tagsDe(p, rodadaResumo) {
     const c = conferencia && !conferencia.erro && conferencia.itens.find(i => i[0] === p), t = [];
     const rodada = Math.max(rodadaResumo || 1, (c && c[9]) || 1);
     if (c && TAG[c[5]]) t.push('<span class="tag ' + TAG[c[5]][0] + '">' + TAG[c[5]][1] + '</span>');
+    if (c && /ENCERRADA SEM RECONTAGEM/.test(c[8] || '')) t.push('<span class="tag conf">Encerrada sem recontagem</span>');
     if (rodada > 1) t.push('<span class="tag">Recontado' + (rodada > 2 ? ' ' + (rodada - 1) + '×' : '') + '</span>');
-    if (c && /^BIPADO POR /.test(c[8] || '')) t.push('<span class="tag rec">Bipado por mais de uma pessoa</span>');
+    if (c && /BIPADO POR /.test(c[8] || '')) t.push('<span class="tag rec">Bipado por mais de uma pessoa</span>');
     return t.length ? '<div class="tags">' + t.join('') + '</div>' : '';
   }
-  let atualizandoResumo = false;
+  let atualizandoResumo = false, pendentesRecontar = 0;
   function desenharConferencia() {
     const temConf = conferencia && !conferencia.erro, porP = {};
     if (temConf) conferencia.itens.forEach(i => { porP[i[0]] = i; });
@@ -762,10 +768,11 @@ a{color:var(--blue)}
         '<div class="nu"><b>' + fmt(l.q) + '</b><small>' + (c && !nc ? 'sistema ' + fmt(c[3]) + '<br>' + dif : carregandoConf ? 'comparando…' : '') + '</small></div><span class="seta">›</span></li>';
     }).join('');
     const vazia = lista.length ? '' : !contado.length ? 'Nada contado ainda nesta contagem.' : !temConf ? (carregando ? '' : 'Toque em Atualizar para comparar com o sistema.')
-      : aba === 'recontar' ? 'Nada para recontar agora.' : aba === 'ok' ? 'Nenhum produto confere com o sistema ainda.' : 'Nenhuma divergência confirmada.';
+      : aba === 'recontar' ? 'Nada para recontar agora.' : aba === 'ok' ? 'Nenhum produto correto ainda.' : 'Nenhuma divergência confirmada.';
     $('confVazia').hidden = !vazia; $('confVazia').textContent = vazia;
+    pendentesRecontar = temConf ? n.recontar : 0;
     $('encerrarPend').hidden = !(temConf && n.recontar);
-    $('encerrarPend').textContent = n.recontar + (n.recontar > 1 ? ' produtos ainda estão' : ' produto ainda está') + ' para recontar. Reconte antes de encerrar.';
+    $('encerrarPend').textContent = n.recontar + (n.recontar > 1 ? ' produtos ainda estão' : ' produto ainda está') + ' para recontar. O ideal é recontar antes de encerrar.';
   }
 
   // ---------- detalhe do produto: leituras deste celular, desfazer, contar mais, zerar ----------
@@ -837,7 +844,7 @@ a{color:var(--blue)}
   const AJUDA = {
     inicio: ['Como funciona a contagem', '<ol><li>Digite o seu CPF e escolha o galpão.</li><li>Se já houver uma contagem aberta no galpão, você entra nela. Se não houver, você começa uma e fica como responsável.</li><li>Várias pessoas contam ao mesmo tempo, cada uma no seu celular. Tudo vai para a mesma contagem.</li><li>Só o responsável encerra a contagem.</li></ol>'],
     leitura: ['Tela de bipar', '<h3>Como contar um produto</h3><ol><li>Toque na câmera e <b>segure</b>, apontando para o código de barras da etiqueta.</li><li>Quando ler, aparece o nome do produto. Confira se é o produto certo.</li><li>Digite <b>quantas embalagens</b> tem (caixas, sacos) e toque em OK.</li></ol><h3>O que cada coisa faz</h3><ul><li><b>Digitar código:</b> para etiqueta que a câmera não lê. São os 5 primeiros números do código de barras.</li><li><b>Faixa de baixo:</b> mostra a sua última bipagem. Toque nela para desfazer, recontar ou somar mais.</li><li><b>Conferência:</b> a lista do que já foi contado e do que precisa ser recontado.</li><li><b>Trocar:</b> sai para trocar de pessoa ou de galpão.</li></ul><h3>O mesmo produto em dois lugares</h3><p>Bipe de novo e informe a quantidade do outro lugar. As quantidades <b>se somam</b>.</p><h3>Sem internet</h3><p>Pode continuar contando. As bipagens ficam guardadas no celular e são enviadas quando a conexão voltar.</p>'],
-    conferencia: ['Conferência', '<h3>Os quatro números do alto</h3><p>Mostram como está a contagem. Toque em um deles para ver só aqueles produtos.</p><ul><li><b>Contados:</b> tudo o que já foi contado, por todos os celulares.</li><li><b>Conferem:</b> a contagem bateu com o sistema.</li><li><b>Para recontar:</b> a contagem não bateu. Conte de novo.</li><li><b>Divergência confirmada:</b> recontou e deu o mesmo número. O sistema será ajustado.</li></ul><h3>Cada linha</h3><p>O número grande é o que foi contado, em embalagens. Embaixo, o estoque do sistema e a diferença. <b>Atualizar</b> busca as bipagens dos outros celulares e compara de novo.</p><h3>As etiquetas</h3><ul><li><span class="tag ok">Confere com o sistema</span> contagem igual ao estoque do sistema.</li><li><span class="tag rec">Para recontar</span> deu diferença. Conte de novo.</li><li><span class="tag">Recontado</span> o produto já passou por uma recontagem.</li><li><span class="tag conf">Divergência confirmada</span> a recontagem deu o mesmo número da primeira contagem. A contagem está certa e o sistema será ajustado.</li><li><span class="tag rec">Recontar de novo: deu outro número</span> a recontagem deu um número diferente da primeira e do sistema. Conte mais uma vez.</li><li><span class="tag mov">Em movimentação</span> o produto teve venda, produção ou transferência durante a contagem. Conte de novo com o estoque parado.</li><li><span class="tag rec">Bipado por mais de uma pessoa</span> confira se não é a mesma caixa contada duas vezes.</li></ul><h3>Como recontar</h3><ol><li>Toque no produto.</li><li>Toque em <b>Recontar</b>. A câmera abre só para aquele produto.</li><li>Bipe a etiqueta dele e informe a quantidade. Ela <b>substitui</b> a contagem anterior.</li><li>A lista se atualiza: o produto vira "Confere com o sistema", "Divergência confirmada" ou "Recontar de novo".</li></ol><p><b>Somar mais</b> acrescenta embalagens achadas em outro lugar, sem apagar o que já foi contado. <b>Desfazer</b> cancela uma bipagem sua.</p><h3>Encerrar</h3><p>Reconte tudo o que estiver em "Para recontar" <b>antes</b> de encerrar. Depois de encerrada, a contagem não recebe mais nada. Só quem iniciou pode encerrar.</p>']
+    conferencia: ['Conferência', '<h3>Os quatro números do alto</h3><p>Mostram como está a contagem. Toque em um deles para ver só aqueles produtos.</p><ul><li><b>Contados:</b> tudo o que já foi contado, por todos os celulares.</li><li><b>Corretos:</b> a contagem bateu com o sistema.</li><li><b>Para recontar:</b> a contagem não bateu. Conte de novo.</li><li><b>Divergência confirmada:</b> recontou e deu o mesmo número. O sistema será ajustado.</li></ul><h3>Cada linha</h3><p>O número grande é o que foi contado, em embalagens. Embaixo, o estoque do sistema e a diferença. <b>Atualizar</b> busca as bipagens dos outros celulares e compara de novo.</p><h3>As etiquetas</h3><ul><li><span class="tag ok">Correto</span> contagem igual ao estoque do sistema.</li><li><span class="tag rec">Para recontar</span> deu diferença. Conte de novo.</li><li><span class="tag">Recontado</span> o produto já passou por uma recontagem.</li><li><span class="tag conf">Divergência confirmada</span> a recontagem deu o mesmo número da primeira contagem. A contagem está certa e o sistema será ajustado.</li><li><span class="tag rec">Recontar de novo: deu outro número</span> a recontagem deu um número diferente da primeira e do sistema. Conte mais uma vez.</li><li><span class="tag mov">Em movimentação</span> o produto teve venda, produção ou transferência durante a contagem. Conte de novo com o estoque parado.</li><li><span class="tag rec">Bipado por mais de uma pessoa</span> confira se não é a mesma caixa contada duas vezes.</li></ul><h3>Como recontar</h3><ol><li>Toque no produto.</li><li>Toque em <b>Recontar</b>. A câmera abre só para aquele produto.</li><li>Bipe a etiqueta dele e informe a quantidade. Ela <b>substitui</b> a contagem anterior.</li><li>A lista se atualiza: o produto vira "Correto", "Divergência confirmada" ou "Recontar de novo".</li></ol><p><b>Somar mais</b> acrescenta embalagens achadas em outro lugar, sem apagar o que já foi contado. <b>Desfazer</b> cancela uma bipagem sua.</p><h3>Encerrar</h3><p>O ideal é recontar tudo o que estiver em "Para recontar" <b>antes</b> de encerrar. Dá para encerrar mesmo assim: o celular avisa, pede a confirmação, e esses produtos vão para a planilha marcados como "encerrada sem recontagem". Depois de encerrada, a contagem não recebe mais nada. Só o responsável pode encerrar.</p>']
   };
   document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-ajuda]'); if (!b) return;
