@@ -58,6 +58,17 @@ input:focus{outline:2px solid var(--green);outline-offset:0;border-color:var(--g
 .topo .t b,.topo .t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topo .t b{display:block;font-size:15px;font-weight:600}
 
+/* faixa da contagem em andamento, na tela de bipar */
+.faixaCont{background:var(--ink,#1f2937);color:#fff;border-radius:var(--r);padding:10px 14px;line-height:1.3;flex:none}
+.faixaCont .fc1{display:flex;align-items:center;gap:8px;font-size:16px}
+.faixaCont .fc1 b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.faixaCont .sit{font-size:11.5px;font-weight:600;background:var(--green);color:#fff;border-radius:6px;padding:2px 8px;flex:none}
+.faixaCont .aoVivo{width:9px;height:9px;border-radius:50%;background:var(--green);flex:none;box-shadow:0 0 0 3px rgba(46,189,89,.3)}
+.faixaCont .fc2{font-size:12.5px;opacity:.8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.faixaCont .fc3{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.15);font-size:12.5px}
+.faixaCont .fc3 b{font-size:15px;font-weight:600;margin-right:2px}
+.faixaCont .fc3 .rec{color:#ffd66b}
+
 /* leitura: fixa na tela, sem rolagem */
 .leitura{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;max-width:560px;margin:0 auto;
   padding:calc(10px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));height:100vh;height:100dvh}
@@ -225,10 +236,15 @@ a{color:var(--blue)}
 <section id="telaContagem" class="leitura" hidden>
   <header class="topo">
     <img src="logo-iberica.png" alt="Ibérica" width="632" height="260">
-    <div class="t"><b id="tituloContagem"></b><span class="mut" id="quem"></span></div>
+    <div class="t"><b id="quem"></b><span class="mut">Contando</span></div>
     <button class="link" id="sair">Trocar</button>
     <button class="ajuda" data-ajuda="leitura" aria-label="Como usar esta tela">?</button>
   </header>
+  <div class="faixaCont">
+    <div class="fc1"><i class="aoVivo"></i><b id="tituloContagem"></b><span class="sit">Em andamento</span></div>
+    <div class="fc2" id="cicloLinha"></div>
+    <div class="fc3"><span><b id="fcProd">0</b> produtos</span><span><b id="fcEmb">0</b> embalagens</span><span><b id="fcBip">0</b> bipagens</span><span class="rec" id="fcRecBox" hidden><b id="fcRec">0</b> para recontar</span></div>
+  </div>
   <div class="camera" id="camera">
     <video id="video" playsinline muted autoplay></video>
     <div class="mira"></div>
@@ -430,8 +446,9 @@ a{color:var(--blue)}
   function abrirContagem() {
     mostrar('telaContagem');
     $('tituloContagem').textContent = nomeCiclo({ id: sessao.contagem, galpao: sessao.galpao });
-    $('quem').textContent = sessao.responsavel === sessao.operador ? nomeCurto(sessao.operador) + ' · Responsável'
-      : nomeCurto(sessao.operador) + ' · Resp.: ' + nomeCurto(sessao.responsavel);
+    $('quem').textContent = nomeCurto(sessao.operador);
+    $('cicloLinha').textContent = (sessao.inicio ? 'Iniciada ' + dataHora(sessao.inicio) + ' · ' : '') +
+      (sessao.responsavel === sessao.operador ? 'Responsável: você' : 'Responsável: ' + nomeCurto(sessao.responsavel));
     leituras = ler('leituras.' + sessao.contagem, []);
     resumoServidor = []; conferencia = null; movimento = {}; registroMs = 0; encerradaAqui = false;
     desenharLeitura(); atualizarResumo();
@@ -666,6 +683,10 @@ a{color:var(--blue)}
     if (!sessao) return;
     const linhas = linhasContado(), minha = leituras.find(l => l.situacao !== 'cancelada' && l.situacao !== 'cancelando');
     $('irConferir').textContent = 'Conferência' + (linhas.length ? ' (' + linhas.length + ')' : '');
+    $('fcProd').textContent = fmt(linhas.length);
+    $('fcEmb').textContent = fmt(linhas.reduce((t, l) => t + (Number(l.q) || 0), 0));
+    $('fcBip').textContent = fmt(linhas.reduce((t, l) => t + (Number(l.n) || 0), 0));
+    $('fcRecBox').hidden = !pendentesRecontar; $('fcRec').textContent = fmt(pendentesRecontar);
     $('ultNome').textContent = minha ? nomeDe(minha.produto, minha.descricao) : 'Nenhuma bipagem ainda';
     $('ultQtd').textContent = minha ? fmt(minha.quantidade) + ' emb.' : '';
     $('ultima').dataset.p = minha ? minha.produto : '';
@@ -859,10 +880,16 @@ a{color:var(--blue)}
     const leitor = await window.prepararLeitor();
     $('leitorInfo').textContent = 'Leitor: ' + leitor + '.';
     if (sessao && sessao.contagem && !sessao.cpf) { sessao = null; guardar('sessao', null); }   // sessão de antes do CPF
+    if (pessoa) {   // o nome vem sempre da aba CONTADORES de hoje, não do que ficou guardado no celular
+      try {
+        const j = await enviar({ acao: 'pessoa', cpf: pessoa.cpf });
+        if (j.nome && j.nome !== pessoa.nome) { pessoa.nome = j.nome; guardar('pessoa', pessoa); if (sessao && sessao.cpf === pessoa.cpf) { sessao.operador = j.nome; guardar('sessao', sessao); } }
+      } catch (e) {}
+    }
     if (sessao && sessao.contagem) {
       try {
         const j = await pedir('aberta', { galpao: sessao.galpao });
-        if (j.contagem && j.contagem.id === sessao.contagem) { sessao.responsavel = j.contagem.responsavel; guardar('sessao', sessao); abrirContagem(); }
+        if (j.contagem && j.contagem.id === sessao.contagem) { sessao.responsavel = j.contagem.responsavel; if (j.contagem.inicio) sessao.inicio = j.contagem.inicio; guardar('sessao', sessao); abrirContagem(); }
         else { sessao = null; guardar('sessao', null); telaInicio('A contagem que estava aberta neste celular foi encerrada.'); }
       } catch (e) { abrirContagem(); }
     } else telaInicio();
