@@ -7,6 +7,7 @@
   var FORMATOS_NATIVOS = ['code_39', 'code_128', 'ean_13', 'ean_8', 'itf'];
   var nativo = null;           // BarcodeDetector, quando existe e lê Code 39
   var usarNativo = false;
+  var vezNat = 0;
 
   window.prepararLeitor = function () {
     if (!('BarcodeDetector' in window) || !window.BarcodeDetector.getSupportedFormats) return Promise.resolve(nomeLeitor());
@@ -47,11 +48,25 @@
       canvas.width, faixa.height, 0, 0, faixa.width, faixa.height);
     return faixa;
   }
+  // A ZXing só lê barras quase retas (uns 10° para cada lado). Para o código na diagonal, cada quadro também tenta
+  // a imagem girada em dois ângulos, alternando entre ±45°, ±25° e ±65°: em três quadros cobre todas as inclinações.
+  var ANGULOS = [[45, -45], [25, -25], [65, -65]], inclinado = document.createElement('canvas'), vezAng = 0;
+  function inclinar(canvas, graus) {
+    inclinado.width = canvas.width; inclinado.height = canvas.height;
+    var g = inclinado.getContext('2d', { willReadFrequently: true });
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, inclinado.width, inclinado.height);
+    g.translate(inclinado.width / 2, inclinado.height / 2); g.rotate(graus * Math.PI / 180);
+    g.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+    return inclinado;
+  }
   window.lerCanvas = function (canvas) {   // ZXing, síncrono
     if (!leitor) return null;
     var r = tentar(canvas); if (r) return r;
     var deitado = girar(canvas);
     r = tentar(deitado); if (r) return r;
+    var par = ANGULOS[vezAng++ % ANGULOS.length];
+    r = tentar(inclinar(canvas, par[0])); if (r) return r;
+    r = tentar(inclinar(canvas, par[1])); if (r) return r;
     var pos = [0, 0.55, 0.275], p = pos[vez % 3], base = (Math.floor(vez / 3) % 2) ? deitado : canvas;
     vez++;
     return tentar(pedaco(base, p));
@@ -62,7 +77,10 @@
     if (usarNativo) {
       return nativo.detect(canvas).then(function (achados) {
         if (achados && achados.length) return { texto: achados[0].rawValue, formato: achados[0].format };
-        return null;
+        // o leitor do navegador costuma achar em qualquer ângulo; se não achou, tenta o quadro girado 45° (um lado por vez)
+        return nativo.detect(inclinar(canvas, (vezNat++ % 2) ? -45 : 45)).then(function (a2) {
+          return a2 && a2.length ? { texto: a2[0].rawValue, formato: a2[0].format } : null;
+        });
       }).catch(function () { usarNativo = false; return window.lerCanvas(canvas); });
     }
     return Promise.resolve(window.lerCanvas(canvas));
