@@ -264,7 +264,7 @@ a{color:var(--blue)}
     'DIVERGÊNCIA CONFIRMADA': 'divergência confirmada na recontagem', 'EM MOVIMENTAÇÃO': 'em movimentação: não vale para ajuste',
     'AGUARDANDO REGISTRO': 'aguardando o próximo registro do sistema', 'ESTOQUE MUDOU ENTRE AS BIPAGENS': 'o estoque do sistema mudou entre as bipagens: não vale para ajuste',
     'NÃO CADASTRADO': 'sem cadastro' };
-  const paraRecontar = i => i[5] === 'RECONTAR' || i[5] === 'CONTAGENS DIFERENTES';
+  const paraRecontar = i => i[5] === 'RECONTAR' || i[5] === 'CONTAGENS DIFERENTES' || /^BIPADO POR /.test(i[8] || '');   // bipado por mais de uma pessoa também vai para recontar (Luis, 16/12/2026)
 
   const nomeDe = (p, reserva) => (produtos[p] && produtos[p][0]) || reserva || 'Produto não cadastrado';
   function embDe(p) {
