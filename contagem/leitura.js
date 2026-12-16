@@ -51,11 +51,13 @@
   // A ZXing só lê barras quase retas (uns 10° para cada lado). Para o código na diagonal, cada quadro também tenta
   // a imagem girada em dois ângulos, alternando entre ±45°, ±25° e ±65°: em três quadros cobre todas as inclinações.
   var ANGULOS = [[45, -45], [25, -25], [65, -65]], inclinado = document.createElement('canvas'), vezAng = 0;
-  function inclinar(canvas, graus) {
-    inclinado.width = canvas.width; inclinado.height = canvas.height;
+  function inclinar(canvas, graus) {   // gira sem cortar os cantos: a etiqueta perto da câmera ocupa a tela toda
+    var a = graus * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    var w = canvas.width * c + canvas.height * s, h = canvas.width * s + canvas.height * c, k = Math.min(1, 1800 / Math.max(w, h));
+    inclinado.width = Math.round(w * k); inclinado.height = Math.round(h * k);
     var g = inclinado.getContext('2d', { willReadFrequently: true });
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, inclinado.width, inclinado.height);
-    g.translate(inclinado.width / 2, inclinado.height / 2); g.rotate(graus * Math.PI / 180);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#808080'; g.fillRect(0, 0, inclinado.width, inclinado.height);   // cinza: com branco nos cantos a ZXing falha
+    g.translate(inclinado.width / 2, inclinado.height / 2); g.rotate(a); g.scale(k, k);
     g.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
     return inclinado;
   }

@@ -73,6 +73,8 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-
   background:rgba(0,0,0,.6);border-radius:10px;padding:8px 10px;pointer-events:none}
 .camera.lendo .dica{background:var(--green)}
 .vazio{position:absolute;inset:0;display:grid;place-items:center;padding:32px;text-align:center;color:#ddd;font-size:15px;pointer-events:none}
+.recontando{display:flex;align-items:center;gap:10px;background:var(--yel-bg);color:var(--yel-tx);border-radius:10px;padding:8px 12px;font-size:13.5px;line-height:1.3}
+.recontando span{flex:1}
 .ultima{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 12px;min-height:54px;font-weight:400}
 .ultima .tx{flex:1;line-height:1.25}
 .ultima b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -177,7 +179,7 @@ a{color:var(--blue)}
       <button class="perigo larga" id="encerrar" style="margin-top:8px">Encerrar contagem</button>
     </div>
     <button class="prim larga" id="novaContagem" style="margin-top:12px" hidden>Começar outra contagem</button>
-    <p class="mut pe">Toque num produto para ver as bipagens, desfazer ou zerar e recontar.<br>A análise completa fica na planilha da contagem<span id="linkPlanilha"></span>. <span id="leitorInfo"></span></p>
+    <p class="mut pe">Toque num produto para ver as bipagens, desfazer, recontar ou somar mais.<br>A análise completa fica na planilha da contagem<span id="linkPlanilha"></span>. <span id="leitorInfo"></span></p>
   </section>
 </main>
 
@@ -194,6 +196,7 @@ a{color:var(--blue)}
     <div class="vazio" id="vazio">Toque aqui para abrir a câmera.<br>O celular vai pedir permissão.</div>
     <div class="dica" id="dica" hidden>Toque e segure aqui para bipar</div>
   </div>
+  <div class="recontando" id="faixaRecontar" hidden><span id="faixaRecontarTx"></span><button id="faixaRecontarSair">Cancelar</button></div>
   <button class="ultima" id="ultima"><i></i><span class="tx"><b id="ultNome">Nenhuma bipagem ainda</b><small id="estadoTxt">Carregando…</small></span><span class="q" id="ultQtd"></span></button>
   <div class="barra"><button id="digitar">Digitar código</button><button id="irConferir">Conferência</button></div>
 </section>
@@ -225,14 +228,14 @@ a{color:var(--blue)}
     <p id="dTotais" style="margin-top:12px"></p>
     <h2 style="margin-top:14px">Bipagens deste celular</h2>
     <ul class="lst" id="dLeituras"></ul>
-    <div class="barra" style="margin-top:10px"><button id="dMais">Contar mais</button><button class="perigo" id="dZerar">Zerar e recontar</button></div>
-    <p class="mut" id="dZerarInfo"></p>
+    <div class="barra" style="margin-top:10px"><button id="dMais">Somar mais</button><button class="prim" id="dRecontar">Recontar</button></div>
+    <p class="mut" id="dZerarInfo"><b>Recontar:</b> volta para a câmera; bipe a etiqueta deste produto e informe a quantidade, que substitui tudo o que foi contado dele, em todos os celulares.<br><b>Somar mais:</b> acrescenta embalagens achadas em outro lugar do galpão.</p>
     <button class="larga" id="dFechar" style="margin-top:6px">Fechar</button>
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
-<script src="leitura.js?v=2"></script>
+<script src="leitura.js?v=3"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -459,9 +462,10 @@ a{color:var(--blue)}
     const i = window.interpretarCodigo(texto);
     soltar();
     if (!i.valido) { retorno('erro'); avisar('Código bipado fora do padrão da etiqueta: ' + i.bruto); return; }
+    if (recontarAlvo && i.produto !== recontarAlvo) { retorno('erro'); outroNaRecontagem(i.produto); return; }
     retorno(produtos[i.produto] ? 'ok' : 'erro');
     focarAoSoltar = true;                   // o dedo ainda está na tela: o teclado abre quando ele sair
-    abrirQuantidade({ lido: i.bruto, produto: i.produto, lote: i.lote });
+    abrirQuantidade({ lido: i.bruto, produto: i.produto, lote: i.lote, recontar: !!recontarAlvo });
   }
 
   // ---------- cartão de cima: código e quantidade, com o teclado do celular ----------
@@ -491,7 +495,8 @@ a{color:var(--blue)}
     $('pCod').textContent = 'código ' + item.produto.slice(1) + (item.lote ? ' · lote ' + item.lote : '');
     $('pAviso').textContent = !p ? 'Código fora do cadastro. Confira a etiqueta. Dá para gravar; a planilha marca como não cadastrado.' :
       (movimento[item.produto] ? 'Em movimentação (' + movimento[item.produto] + '). Conte com cuidado: parte pode já ter saído da prateleira. ' : '') +
-      (p[3] ? 'Produto desativado no cadastro. ' : '') + (ja ? 'Já contado nesta contagem: ' + fmt(ja) + ' emb. Esta bipagem soma.' : '');
+      (p[3] ? 'Produto desativado no cadastro. ' : '') + (item.recontar ? (ja ? 'Recontagem: os ' + fmt(ja) + ' emb. contados antes, em todos os celulares, serão substituídos por esta quantidade.' : 'Recontagem deste produto.') :
+        ja ? 'Já contado nesta contagem: ' + fmt(ja) + ' emb. Esta quantidade soma.' : '');
     $('blocoCod').hidden = true; $('blocoQtd').hidden = false;
     $('detalhe').hidden = true; $('painel').hidden = false; abertoEm = Date.now(); validarOk();
     if (!focarAoSoltar) inQtd.focus();
@@ -503,10 +508,18 @@ a{color:var(--blue)}
   $('pOk').addEventListener('click', () => {
     if (modo === 'cod') {
       const cod = 'P' + inCod.value;
+      if (recontarAlvo && cod !== recontarAlvo) { retorno('erro'); fecharPainel(); outroNaRecontagem(cod); return; }
       if (!produtos[cod]) retorno('erro');
-      abrirQuantidade({ lido: '', produto: cod, lote: '' }); return;
+      abrirQuantidade({ lido: '', produto: cod, lote: '', recontar: !!recontarAlvo }); return;
     }
     const qtd = parseFloat(inQtd.value.replace(',', '.')), p = produtos[atual.produto];
+    if (atual.recontar) {                     // zera a contagem anterior na planilha e só então grava a nova
+      const item = atual; item.recontar = false;
+      $('pOk').disabled = true; $('pAviso').textContent = 'Substituindo a contagem anterior…';
+      zerarParaRecontar(item.produto).then(() => { atual = item; inQtd.value = String(qtd).replace('.', ','); $('pOk').disabled = false; $('pOk').click(); fimRecontagem(); })
+        .catch(e => { item.recontar = true; $('pOk').disabled = false; $('pAviso').innerHTML = '<span class="erro">Não deu para recontar agora: ' + esc(e.message) + '. Tente de novo.</span>'; });
+      return;
+    }
     const l = { id: novoId(), contagem: sessao.contagem, galpao: sessao.galpao, operador: sessao.operador, cpf: sessao.cpf,
       lido: atual.lido, produto: atual.produto, lote: atual.lote, descricao: p ? p[0] : '', quantidade: qtd, ts: Date.now(),
       hora: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), situacao: 'pendente' };
@@ -708,13 +721,12 @@ a{color:var(--blue)}
         movimento[p] ? '<br><span class="pend">Em movimentação: ' + esc(movimento[p]) + '.</span>' : '');
     const minhas = leituras.filter(x => x.produto === p);
     $('dLeituras').innerHTML = minhas.length ? minhas.map(x => {
-      const fora = x.situacao === 'cancelada' || x.situacao === 'cancelando';
+      const fora = /^(cancel|substitu)/.test(x.situacao);
       return '<li class="' + (fora ? 'risco' : '') + '"><span>' + esc(x.hora) + ' · <b>' + fmt(x.quantidade) + ' emb.</b> · ' +
         esc(x.situacao === 'enviada' ? 'gravada' : x.situacao === 'pendente' ? 'enviando' : x.situacao) + '</span>' +
         (fora || /^erro/.test(x.situacao) ? '' : '<button data-id="' + esc(x.id) + '">Desfazer</button>') + '</li>';
     }).join('') : '<li><span class="mut">Nenhuma bipagem deste produto neste celular.</span></li>';
-    $('dZerar').textContent = 'Zerar e recontar'; $('dZerar').dataset.conf = ''; $('dZerar').disabled = !l;
-    $('dZerarInfo').textContent = '';
+    $('dMais').disabled = !l;   // somar só faz sentido no que já foi contado
     $('detalhe').hidden = false;
   }
   $('dFechar').addEventListener('click', () => { $('detalhe').hidden = true; });
@@ -729,24 +741,34 @@ a{color:var(--blue)}
     guardar('fila', fila); salvarLeituras(); desenharLeitura(); if (!$('telaConferencia').hidden) desenharConferencia();
     abrirDetalhe(detalheP); enviarFila();
   });
-  $('dZerar').addEventListener('click', async () => {
-    const b = $('dZerar');
-    if (b.dataset.conf !== '1') {
-      b.dataset.conf = '1'; b.textContent = 'Confirmar: zerar';
-      $('dZerarInfo').textContent = 'Cancela todas as bipagens deste produto nesta contagem, de todos os celulares. Depois é só contar de novo.';
-      return;
-    }
-    b.disabled = true; $('dZerarInfo').textContent = 'Zerando…';
-    try {
-      await enviarFila();
-      await enviar({ acao: 'zerar', contagem: sessao.contagem, galpao: sessao.galpao, produto: detalheP });
-      leituras.forEach(l => { if (l.produto === detalheP && l.situacao === 'enviada') l.situacao = 'cancelada'; });
-      resumoServidor = resumoServidor.filter(r => r[0] !== detalheP);
-      salvarLeituras(); desenharLeitura(); $('detalhe').hidden = true;
-      if (!$('telaConferencia').hidden) { if (aba === 'contado') { conferencia = null; desenharConferencia(); } else carregarConferencia(); }
-      atualizarResumo();
-    } catch (e) { b.disabled = false; $('dZerarInfo').innerHTML = '<span class="erro">Não deu para zerar: ' + esc(e.message) + '</span>'; }
-  });
+  // Recontar: abre a quantidade já com o produto; só no OK a contagem anterior é zerada e a nova entra no lugar
+  // (cancelar não perde nada). A planilha guarda a anterior e compara: OK, divergência confirmada ou contagens diferentes.
+  // Recontar: volta para a câmera em modo de recontagem daquele produto. Só vale a etiqueta dele; outro código é recusado.
+  let recontarAlvo = '', recontarVolta = '';
+  function iniciarRecontagem(p) {
+    recontarAlvo = p; avisoEstado = '';
+    $('faixaRecontarTx').innerHTML = 'Recontando <b>' + esc(nomeDe(p)) + '</b>: bipe a etiqueta deste produto.';
+    $('faixaRecontar').hidden = false; $('detalhe').hidden = true;
+    recontarVolta = $('telaConferencia').hidden ? '' : aba;
+    if (recontarVolta) history.back(); else desenharLeitura();
+  }
+  function outroNaRecontagem(p) {   // o aviso fica na própria faixa, inteiro, para quem está bipando ver
+    $('faixaRecontarTx').innerHTML = 'Recontando <b>' + esc(nomeDe(recontarAlvo)) + '</b>.<br><span class="erro">Esse código é de outro produto (' +
+      esc(nomeDe(p)) + '). Bipe a etiqueta de ' + esc(nomeDe(recontarAlvo)) + '.</span>';
+  }
+  function sairRecontagem() { recontarAlvo = ''; $('faixaRecontar').hidden = true; avisoEstado = ''; desenharLeitura(); }
+  function fimRecontagem() {   // gravou: sai do modo e, se veio da conferência, volta para ela na mesma aba
+    const volta = recontarVolta; sairRecontagem(); recontarVolta = '';
+    if (volta) { history.pushState({ conf: 1 }, ''); abrirConferencia(); trocarAba(volta); }
+  }
+  $('faixaRecontarSair').addEventListener('click', sairRecontagem);
+  $('dRecontar').addEventListener('click', () => iniciarRecontagem(detalheP));
+  async function zerarParaRecontar(p) {
+    await enviarFila();
+    await enviar({ acao: 'zerar', contagem: sessao.contagem, galpao: sessao.galpao, produto: p });
+    leituras.forEach(l => { if (l.produto === p && l.situacao === 'enviada') l.situacao = 'substituída pela recontagem'; });
+    resumoServidor = resumoServidor.filter(r => r[0] !== p);
+  }
 
   // ---------- início ----------
   (async () => {
