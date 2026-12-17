@@ -685,7 +685,7 @@ a{color:var(--blue)}
     if (!$('telaConferencia').hidden) desenharConferencia();   // a bolinha da conferência gira enquanto o sistema atualiza
     try { await enviar({ acao: 'registro' }); await atualizarResumo(); } catch (e) {}
     registrando = false;
-    if (!$('telaConferencia').hidden) { if (carregandoConf || !conferencia) desenharConferencia(); else carregarConferencia(true); }   // compara de novo, já com o estoque novo
+    if (!$('telaConferencia').hidden) { if (carregandoConf || !conferencia) desenharConferencia(); else carregarConferencia(); }   // compara de novo, já com o estoque novo
   }
 
   // faixa da última leitura + estado, na tela de leitura
@@ -743,35 +743,29 @@ a{color:var(--blue)}
     } catch (e) { b.disabled = false; b.dataset.conf = ''; b.textContent = 'Encerrar contagem'; $('encerrarInfo').textContent = 'Não deu para encerrar: ' + e.message; }
   });
   $('novaContagem').addEventListener('click', () => contagemEncerrada(sessaoEncerrada));
-  // A comparação pode voltar antes de o estoque do sistema ser atualizado: a planilha não faz dois registros do sistema
-  // em menos de 5 minutos, e o que foi bipado depois do último registro é comparado, por enquanto, com o estoque antigo.
-  // Enquanto houver bipagem mais nova que o registro, a bolinha continua girando e a página compara de novo sozinha;
-  // a hora só aparece quando terminou de verdade (Luis, 17/12/2026).
-  let carregandoConf = false, esperandoSistema = false, tentativasSistema = 0, relogioSistema = 0, ultimoReg = 0;
+  // O estoque do sistema é buscado no centro de operações de 30 em 30 minutos ou quando o responsável toca em Atualizar
+  // (buscar = true; a planilha só atende o responsável). A bolinha gira até a resposta chegar, já com o estoque novo, e
+  // a hora mostrada é a do estoque usado na comparação (Luis, 17/12/2026).
+  let carregandoConf = false, buscandoSistema = false, ultimoReg = 0;
+  const souResponsavel = () => !!sessao && sessao.responsavel === sessao.operador;
   const sistemaAtrasado = () => !encerradaAqui && resumoServidor.some(r => Number(r[4]) > ultimoReg);
-  async function carregarConferencia(repeticao) {
-    clearTimeout(relogioSistema); if (!repeticao) tentativasSistema = 0;
-    const contagem = sessao.contagem, aqui = () => sessao && sessao.contagem === contagem && !$('telaConferencia').hidden;
-    carregandoConf = true; desenharConferencia();
+  async function carregarConferencia(buscar) {
+    const contagem = sessao.contagem;
+    carregandoConf = true; buscandoSistema = !!buscar && souResponsavel() && !encerradaAqui; desenharConferencia();
     try {
-      await enviarFila(); conferencia = (await enviar({ acao: 'conferencia', contagem: contagem, cpf: sessao.cpf })).conferencia; conferencia.erro = '';
-      await atualizarResumo();   // traz a hora do último registro do sistema, para saber se ainda falta
+      await enviarFila();
+      conferencia = (await enviar({ acao: 'conferencia', contagem: contagem, cpf: sessao.cpf, atualizar: buscandoSistema ? 1 : 0 })).conferencia; conferencia.erro = '';
+      await atualizarResumo();   // bipagens dos outros celulares e a hora do último estoque buscado
     } catch (e) { conferencia = { hora: '', itens: [], erro: e.message }; }
-    carregandoConf = false;
-    if (!aqui()) { esperandoSistema = false; return; }
-    esperandoSistema = !conferencia.erro && sistemaAtrasado() && tentativasSistema < 24;
-    if (esperandoSistema) {
-      tentativasSistema++;
-      relogioSistema = setTimeout(() => { if (aqui() && !carregandoConf) carregarConferencia(true); else if (!aqui()) esperandoSistema = false; }, tentativasSistema === 1 ? 6000 : 15000);
-    }
-    desenharConferencia();
+    carregandoConf = false; buscandoSistema = false;
+    if (sessao && sessao.contagem === contagem) desenharConferencia();
   }
   function trocarAba(a) { aba = a; desenharConferencia(); }
   $('placar').addEventListener('click', ev => { const b = ev.target.closest('button[data-f]'); if (b) trocarAba(b.dataset.f); });
   $('confAtualizar').addEventListener('click', async () => {
     atualizandoResumo = true; desenharConferencia();
     try { await enviarFila(); } finally { atualizandoResumo = false; }
-    carregarConferencia();
+    carregarConferencia(true);
   });
   $('confTabela').addEventListener('click', ev => { const li = ev.target.closest('li[data-p]'); if (li) abrirDetalhe(li.dataset.p); });
   // Etiquetas de cada produto: o que está acontecendo com ele (situação da comparação e se já foi recontado).
@@ -810,12 +804,15 @@ a{color:var(--blue)}
     $('nOk').textContent = temConf ? n.ok : '–'; $('nRecontar').textContent = temConf ? n.recontar : '–'; $('nConf').textContent = temConf ? n.conf : '–';
     document.querySelectorAll('#placar button').forEach(b => b.classList.toggle('on', b.dataset.f === aba));
 
-    const carregando = carregandoConf || atualizandoResumo || registrando || esperandoSistema;
+    const carregando = carregandoConf || atualizandoResumo || registrando;
     $('confGira').hidden = !carregando;
-    $('confInfo').textContent = carregando ? (registrando || esperandoSistema ? 'Atualizando o estoque do sistema… pode levar alguns minutos. A lista se atualiza sozinha.' : 'Comparando com o sistema… pode levar até um minuto.')
+    const horaSis = temConf && conferencia.hora ? conferencia.hora.slice(-5) : '';
+    $('confInfo').textContent = carregando ? (buscandoSistema || registrando ? 'Buscando o estoque do sistema… pode levar até um minuto.' : 'Comparando com o sistema…')
       : conferencia && conferencia.erro ? 'Não deu para comparar agora: ' + conferencia.erro
-      : temConf && sistemaAtrasado() ? 'O sistema ainda não terminou de atualizar alguns produtos. Toque em Atualizar daqui a pouco.'
-      : temConf ? 'Comparado com o sistema às ' + (conferencia.hora ? conferencia.hora.slice(-5) : '–') + '. Quantidades em embalagens.' : '';
+      : !temConf ? '' : !horaSis ? 'O estoque do sistema ainda não foi buscado.'
+      : 'Estoque do sistema das ' + horaSis + '.' + (!sistemaAtrasado() ? ' Quantidades em embalagens.'
+        : souResponsavel() ? ' Há bipagens depois disso: toque em Atualizar para buscar o estoque de agora.'
+        : ' Há bipagens depois disso. O estoque é buscado de 30 em 30 minutos ou quando o responsável atualiza.');
     $('confAtualizar').disabled = carregando;
 
     // sempre em ordem alfabética, em todos os filtros; a busca (nome ou código, sem acento) vale em todos também
@@ -908,7 +905,7 @@ a{color:var(--blue)}
   const AJUDA = {
     inicio: ['Como funciona a contagem', '<ol><li>Digite o seu CPF e escolha o galpão.</li><li>Se já houver uma contagem aberta no galpão, você entra nela. Se não houver, você começa uma e fica como responsável.</li><li>Várias pessoas contam ao mesmo tempo, cada uma no seu celular. Tudo vai para a mesma contagem.</li><li>Só o responsável encerra a contagem.</li></ol>'],
     leitura: ['Tela de bipar', '<h3>Como contar um produto</h3><ol><li>Toque na câmera e <b>segure</b>, apontando para o código de barras da etiqueta.</li><li>Quando ler, aparece o nome do produto. Confira se é o produto certo.</li><li>Digite <b>quantas embalagens</b> tem (caixas, sacos) e toque em OK.</li></ol><h3>O que cada coisa faz</h3><ul><li><b>Digitar código:</b> para etiqueta que a câmera não lê. São os 5 primeiros números do código de barras.</li><li><b>Faixa de baixo:</b> mostra a sua última bipagem. Toque nela para desfazer, recontar ou somar mais.</li><li><b>Conferência:</b> a lista do que já foi contado e do que precisa ser recontado.</li><li><b>Trocar:</b> sai para trocar de pessoa ou de galpão.</li></ul><h3>O mesmo produto em dois lugares</h3><p>Bipe de novo e informe a quantidade do outro lugar. As quantidades <b>se somam</b>.</p><h3>Sem internet</h3><p>Pode continuar contando. As bipagens ficam guardadas no celular e são enviadas quando a conexão voltar.</p>'],
-    conferencia: ['Conferência', '<h3>Os quatro números do alto</h3><p>Mostram como está a contagem. Toque em um deles para ver só aqueles produtos.</p><ul><li><b>Contados:</b> tudo o que já foi contado, por todos os celulares.</li><li><b>Corretos:</b> a contagem bateu com o sistema.</li><li><b>Para recontar:</b> a contagem não bateu. Conte de novo.</li><li><b>Divergência confirmada:</b> recontou e deu o mesmo número. O sistema será ajustado.</li></ul><h3>Cada linha</h3><p>O número grande é o que foi contado, em embalagens. Embaixo, o estoque do sistema e a diferença, que aparecem <b>só para o responsável</b> pela contagem. <b>Atualizar</b> busca as bipagens dos outros celulares e compara de novo. Os produtos ficam em ordem alfabética. A <b>lupa</b> abre a busca por nome ou código, que vale em qualquer um dos quatro filtros.</p><h3>As etiquetas</h3><ul><li><span class="tag ok">Correto</span> contagem igual ao estoque do sistema.</li><li><span class="tag rec">Para recontar</span> deu diferença. Conte de novo.</li><li><span class="tag">Recontado</span> o produto já passou por uma recontagem.</li><li><span class="tag conf">Divergência confirmada</span> a recontagem deu o mesmo número da primeira contagem. A contagem está certa e o sistema será ajustado.</li><li><span class="tag rec">Recontar de novo: deu outro número</span> a recontagem deu um número diferente da primeira e do sistema. Conte mais uma vez.</li><li><span class="tag mov">Em movimentação</span> o produto teve venda, produção ou transferência durante a contagem. Conte de novo com o estoque parado.</li><li><span class="tag rec">Bipado por mais de uma pessoa</span> confira se não é a mesma caixa contada duas vezes.</li></ul><h3>Como recontar</h3><ol><li>Toque no produto.</li><li>Toque em <b>Recontar</b>. A câmera abre só para aquele produto.</li><li>Bipe a etiqueta dele e informe a quantidade. Ela <b>substitui</b> a contagem anterior.</li><li>A lista se atualiza: o produto vira "Correto", "Divergência confirmada" ou "Recontar de novo".</li></ol><p><b>Somar mais</b> acrescenta embalagens achadas em outro lugar, sem apagar o que já foi contado. <b>Desfazer</b> cancela uma bipagem sua.</p><h3>Encerrar</h3><p>O ideal é recontar tudo o que estiver em "Para recontar" <b>antes</b> de encerrar. Dá para encerrar mesmo assim: o celular avisa, pede a confirmação, e esses produtos vão para a planilha marcados como "encerrada sem recontagem". Depois de encerrada, a contagem não recebe mais nada. Só o responsável pode encerrar.</p>']
+    conferencia: ['Conferência', '<h3>Os quatro números do alto</h3><p>Mostram como está a contagem. Toque em um deles para ver só aqueles produtos.</p><ul><li><b>Contados:</b> tudo o que já foi contado, por todos os celulares.</li><li><b>Corretos:</b> a contagem bateu com o sistema.</li><li><b>Para recontar:</b> a contagem não bateu. Conte de novo.</li><li><b>Divergência confirmada:</b> recontou e deu o mesmo número. O sistema será ajustado.</li></ul><h3>Cada linha</h3><p>O número grande é o que foi contado, em embalagens. Embaixo, o estoque do sistema e a diferença, que aparecem <b>só para o responsável</b> pela contagem. <b>Atualizar</b> busca as bipagens dos outros celulares e compara de novo. O estoque do sistema é buscado de 30 em 30 minutos; quando o <b>responsável</b> toca em Atualizar, é buscado na hora. A hora ao lado da lupa é a do estoque usado na comparação. Os produtos ficam em ordem alfabética. A <b>lupa</b> abre a busca por nome ou código, que vale em qualquer um dos quatro filtros.</p><h3>As etiquetas</h3><ul><li><span class="tag ok">Correto</span> contagem igual ao estoque do sistema.</li><li><span class="tag rec">Para recontar</span> deu diferença. Conte de novo.</li><li><span class="tag">Recontado</span> o produto já passou por uma recontagem.</li><li><span class="tag conf">Divergência confirmada</span> a recontagem deu o mesmo número da primeira contagem. A contagem está certa e o sistema será ajustado.</li><li><span class="tag rec">Recontar de novo: deu outro número</span> a recontagem deu um número diferente da primeira e do sistema. Conte mais uma vez.</li><li><span class="tag mov">Em movimentação</span> o produto teve venda, produção ou transferência durante a contagem. Conte de novo com o estoque parado.</li><li><span class="tag rec">Bipado por mais de uma pessoa</span> confira se não é a mesma caixa contada duas vezes.</li></ul><h3>Como recontar</h3><ol><li>Toque no produto.</li><li>Toque em <b>Recontar</b>. A câmera abre só para aquele produto.</li><li>Bipe a etiqueta dele e informe a quantidade. Ela <b>substitui</b> a contagem anterior.</li><li>A lista se atualiza: o produto vira "Correto", "Divergência confirmada" ou "Recontar de novo".</li></ol><p><b>Somar mais</b> acrescenta embalagens achadas em outro lugar, sem apagar o que já foi contado. <b>Desfazer</b> cancela uma bipagem sua.</p><h3>Encerrar</h3><p>O ideal é recontar tudo o que estiver em "Para recontar" <b>antes</b> de encerrar. Dá para encerrar mesmo assim: o celular avisa, pede a confirmação, e esses produtos vão para a planilha marcados como "encerrada sem recontagem". Depois de encerrada, a contagem não recebe mais nada. Só o responsável pode encerrar.</p>']
   };
   document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-ajuda]'); if (!b) return;
