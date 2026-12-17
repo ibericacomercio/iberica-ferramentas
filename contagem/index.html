@@ -762,7 +762,7 @@ a{color:var(--blue)}
     esperandoSistema = !conferencia.erro && sistemaAtrasado() && tentativasSistema < 24;
     if (esperandoSistema) {
       tentativasSistema++;
-      relogioSistema = setTimeout(() => { if (aqui() && !carregandoConf) carregarConferencia(true); else if (!aqui()) esperandoSistema = false; }, 15000);
+      relogioSistema = setTimeout(() => { if (aqui() && !carregandoConf) carregarConferencia(true); else if (!aqui()) esperandoSistema = false; }, tentativasSistema === 1 ? 6000 : 15000);
     }
     desenharConferencia();
   }
