@@ -811,8 +811,8 @@ a{color:var(--blue)}
       : conferencia && conferencia.erro ? 'Não deu para comparar agora: ' + conferencia.erro
       : !temConf ? '' : !horaSis ? 'O estoque do sistema ainda não foi buscado.'
       : 'Estoque do sistema das ' + horaSis + '.' + (!sistemaAtrasado() ? ' Quantidades em embalagens.'
-        : souResponsavel() ? ' Há bipagens depois disso: toque em Atualizar para buscar o estoque de agora.'
-        : ' Há bipagens depois disso. O estoque é buscado de 30 em 30 minutos ou quando o responsável atualiza.');
+        : souResponsavel() ? ' Há bipagens mais novas: toque em Atualizar.'
+        : ' Há bipagens mais novas, aguardando a próxima atualização do estoque.');
     $('confAtualizar').disabled = carregando;
 
     // sempre em ordem alfabética, em todos os filtros; a busca (nome ou código, sem acento) vale em todos também
