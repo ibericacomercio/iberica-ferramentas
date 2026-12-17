@@ -669,7 +669,7 @@ a{color:var(--blue)}
     try {
       const j = await pedir('resumo', { contagem: sessao.contagem, registro: registroMs });
       if (j.contagem && j.contagem.situacao !== 'ABERTA' && !encerradaAqui) { contagemEncerrada(j.contagem); return; }
-      resumoServidor = j.resumo; avisoRede = '';
+      resumoServidor = j.resumo; avisoRede = ''; ultimoReg = Number(j.ultimoRegistro) || 0;
       if (j.mov) { movimento = {}; j.mov.forEach(m => { movimento[m[0]] = m[1]; }); registroMs = j.ultimoRegistro || 0; }
       if (j.registro) pedirRegistro();
     } catch (e) { avisoRede = 'Sem conexão com a planilha agora.'; }
@@ -682,8 +682,10 @@ a{color:var(--blue)}
   async function pedirRegistro() {
     if (registrando) return;
     registrando = true;
+    if (!$('telaConferencia').hidden) desenharConferencia();   // a bolinha da conferência gira enquanto o sistema atualiza
     try { await enviar({ acao: 'registro' }); await atualizarResumo(); } catch (e) {}
     registrando = false;
+    if (!$('telaConferencia').hidden) { if (carregandoConf || !conferencia) desenharConferencia(); else carregarConferencia(true); }   // compara de novo, já com o estoque novo
   }
 
   // faixa da última leitura + estado, na tela de leitura
@@ -741,18 +743,34 @@ a{color:var(--blue)}
     } catch (e) { b.disabled = false; b.dataset.conf = ''; b.textContent = 'Encerrar contagem'; $('encerrarInfo').textContent = 'Não deu para encerrar: ' + e.message; }
   });
   $('novaContagem').addEventListener('click', () => contagemEncerrada(sessaoEncerrada));
-  let carregandoConf = false;
-  async function carregarConferencia() {
+  // A comparação pode voltar antes de o estoque do sistema ser atualizado: a planilha não faz dois registros do sistema
+  // em menos de 5 minutos, e o que foi bipado depois do último registro é comparado, por enquanto, com o estoque antigo.
+  // Enquanto houver bipagem mais nova que o registro, a bolinha continua girando e a página compara de novo sozinha;
+  // a hora só aparece quando terminou de verdade (Luis, 17/12/2026).
+  let carregandoConf = false, esperandoSistema = false, tentativasSistema = 0, relogioSistema = 0, ultimoReg = 0;
+  const sistemaAtrasado = () => !encerradaAqui && resumoServidor.some(r => Number(r[4]) > ultimoReg);
+  async function carregarConferencia(repeticao) {
+    clearTimeout(relogioSistema); if (!repeticao) tentativasSistema = 0;
+    const contagem = sessao.contagem, aqui = () => sessao && sessao.contagem === contagem && !$('telaConferencia').hidden;
     carregandoConf = true; desenharConferencia();
-    try { await enviarFila(); conferencia = (await enviar({ acao: 'conferencia', contagem: sessao.contagem, cpf: sessao.cpf })).conferencia; conferencia.erro = ''; }
-    catch (e) { conferencia = { hora: '', itens: [], erro: e.message }; }
-    carregandoConf = false; desenharConferencia();
+    try {
+      await enviarFila(); conferencia = (await enviar({ acao: 'conferencia', contagem: contagem, cpf: sessao.cpf })).conferencia; conferencia.erro = '';
+      await atualizarResumo();   // traz a hora do último registro do sistema, para saber se ainda falta
+    } catch (e) { conferencia = { hora: '', itens: [], erro: e.message }; }
+    carregandoConf = false;
+    if (!aqui()) { esperandoSistema = false; return; }
+    esperandoSistema = !conferencia.erro && sistemaAtrasado() && tentativasSistema < 24;
+    if (esperandoSistema) {
+      tentativasSistema++;
+      relogioSistema = setTimeout(() => { if (aqui() && !carregandoConf) carregarConferencia(true); else if (!aqui()) esperandoSistema = false; }, 15000);
+    }
+    desenharConferencia();
   }
   function trocarAba(a) { aba = a; desenharConferencia(); }
   $('placar').addEventListener('click', ev => { const b = ev.target.closest('button[data-f]'); if (b) trocarAba(b.dataset.f); });
   $('confAtualizar').addEventListener('click', async () => {
     atualizandoResumo = true; desenharConferencia();
-    try { await enviarFila(); await atualizarResumo(); } finally { atualizandoResumo = false; }
+    try { await enviarFila(); } finally { atualizandoResumo = false; }
     carregarConferencia();
   });
   $('confTabela').addEventListener('click', ev => { const li = ev.target.closest('li[data-p]'); if (li) abrirDetalhe(li.dataset.p); });
@@ -792,10 +810,11 @@ a{color:var(--blue)}
     $('nOk').textContent = temConf ? n.ok : '–'; $('nRecontar').textContent = temConf ? n.recontar : '–'; $('nConf').textContent = temConf ? n.conf : '–';
     document.querySelectorAll('#placar button').forEach(b => b.classList.toggle('on', b.dataset.f === aba));
 
-    const carregando = carregandoConf || atualizandoResumo;
+    const carregando = carregandoConf || atualizandoResumo || registrando || esperandoSistema;
     $('confGira').hidden = !carregando;
-    $('confInfo').textContent = carregando ? 'Comparando com o sistema… pode levar até um minuto.'
+    $('confInfo').textContent = carregando ? (registrando || esperandoSistema ? 'Atualizando o estoque do sistema… pode levar alguns minutos. A lista se atualiza sozinha.' : 'Comparando com o sistema… pode levar até um minuto.')
       : conferencia && conferencia.erro ? 'Não deu para comparar agora: ' + conferencia.erro
+      : temConf && sistemaAtrasado() ? 'O sistema ainda não terminou de atualizar alguns produtos. Toque em Atualizar daqui a pouco.'
       : temConf ? 'Comparado com o sistema às ' + (conferencia.hora ? conferencia.hora.slice(-5) : '–') + '. Quantidades em embalagens.' : '';
     $('confAtualizar').disabled = carregando;
 
@@ -810,7 +829,7 @@ a{color:var(--blue)}
       return '<li data-p="' + esc(l.p) + '"><div class="pr"><span class="nome">' + esc(nomeDe(l.p, l.d)) + '</span><small>' +
         (embDe(l.p) ? 'Embalagem de ' + esc(embDe(l.p)) : 'Código ' + esc(l.p.slice(1))) + ' · ' + l.n + (l.n > 1 ? ' bipagens' : ' bipagem') +
         (l.pend ? ' · <span class="pend">enviando</span>' : '') + '</small>' + tagsDe(l.p, l.r) + '</div>' +
-        '<div class="nu"><b>' + fmt(l.q) + '</b><small>' + (veSis ? 'sistema ' + fmt(c[3]) + '<br>' + dif : carregandoConf ? 'comparando…' : '') + '</small></div><span class="seta">›</span></li>';
+        '<div class="nu"><b>' + fmt(l.q) + '</b><small>' + (veSis ? 'sistema ' + fmt(c[3]) + '<br>' + dif : carregando ? 'comparando…' : '') + '</small></div><span class="seta">›</span></li>';
     }).join('');
     const vazia = lista.length ? '' : termos.length && contado.length ? 'Nenhum produto com "' + buscaConf.trim() + '"' + (aba === 'contado' ? ' nesta contagem.' : ' neste filtro. Toque em Contados para procurar em todos.') : !contado.length ? 'Nada contado ainda nesta contagem.' : !temConf ? (carregando ? '' : 'Toque em Atualizar para comparar com o sistema.')
       : aba === 'recontar' ? 'Nada para recontar agora.' : aba === 'ok' ? 'Nenhum produto correto ainda.' : 'Nenhuma divergência confirmada.';
