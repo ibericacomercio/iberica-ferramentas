@@ -729,10 +729,10 @@ a{color:var(--blue)}
     if (b.dataset.conf !== '1') {
       b.dataset.conf = '1'; b.textContent = pendentesRecontar ? 'Encerrar mesmo assim' : 'Confirmar: encerrar a contagem';
       $('encerrarInfo').textContent = (pendentesRecontar ? 'Se encerrar agora, ' + (pendentesRecontar > 1 ? 'esses ' + pendentesRecontar + ' produtos vão' : 'esse produto vai') + ' para a planilha com a contagem que existe, marcado como "encerrada sem recontagem". ' : '') +
-        'Depois de encerrada, nada mais entra nela, de nenhum celular. A planilha faz a comparação final (pode levar até um minuto).';
+        'Depois de encerrada, nada mais entra nela, de nenhum celular. O estoque do sistema não é buscado de novo: vale o da última atualização.';
       return;
     }
-    b.disabled = true; b.textContent = 'Encerrando e conferindo…';
+    b.disabled = true; b.textContent = 'Encerrando…';
     try {
       await enviarFila();
       const j = await enviar({ acao: 'encerrar', contagem: sessao.contagem, cpf: sessao.cpf });
@@ -807,7 +807,7 @@ a{color:var(--blue)}
     const carregando = carregandoConf || atualizandoResumo || registrando;
     $('confGira').hidden = !carregando;
     const horaSis = temConf && conferencia.hora ? conferencia.hora.slice(-5) : '';
-    $('confInfo').textContent = carregando ? (buscandoSistema || registrando ? 'Buscando o estoque do sistema… pode levar até um minuto.' : 'Comparando com o sistema…')
+    $('confInfo').textContent = carregando ? (buscandoSistema || registrando ? 'Buscando o estoque do sistema… pode levar até um minuto.' : encerradaAqui ? 'Carregando o resultado final…' : 'Carregando as bipagens…')
       : conferencia && conferencia.erro ? 'Não deu para comparar agora: ' + conferencia.erro
       : !temConf ? '' : !horaSis ? 'O estoque do sistema ainda não foi buscado.'
       : 'Estoque do sistema das ' + horaSis + '.' + (!sistemaAtrasado() ? ' Quantidades em embalagens.'
