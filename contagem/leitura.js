@@ -23,18 +23,26 @@
   var Z = window.ZXing, leitor = null, giro = document.createElement('canvas'), faixa = document.createElement('canvas'), vez = 0;
   if (Z) {
     var dicas = new Map();
-    dicas.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.CODE_128,
-      Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.ITF]);
+    // só Code 39 e Code 128: com EAN e ITF na lista, a ZXing "achava" códigos que não existem nas barras da etiqueta
+    dicas.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.CODE_128]);
     dicas.set(Z.DecodeHintType.TRY_HARDER, true);
     leitor = new Z.MultiFormatReader();
     leitor.setHints(dicas);
   }
   function tentar(canvas) {
-    try {
-      var bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)));
-      var r = leitor.decode(bmp);
-      return { texto: r.getText(), formato: Z.BarcodeFormat[r.getBarcodeFormat()] };
-    } catch (e) { return null; } finally { leitor.reset(); }
+    var fonte = new Z.HTMLCanvasElementLuminanceSource(canvas), modos = window.__binarizadores || ['H'];
+    for (var b = 0; b < modos.length; b++) {
+      try {
+        // dois jeitos de separar barra de fundo: por região (bom com sombra) e pela linha toda (bom com barra fina)
+        var bmp = new Z.BinaryBitmap(modos[b] === 'H' ? new Z.HybridBinarizer(fonte) : new Z.GlobalHistogramBinarizer(fonte));
+        // decodeWithState: usa as dicas acima (só código de barras). O decode() sem dicas voltava a aceitar tudo e lia o
+        // QR code do site, que as etiquetas novas trazem, no lugar do código de barras (18/12/2026).
+        var r = leitor.decodeWithState(bmp);
+        // leitura que não é só número (barras lidas pela metade) não vale: segue procurando, sem dar erro na tela
+        if (/^\d{6,}$/.test(String(r.getText()).replace(/\*/g, '').trim())) return { texto: r.getText(), formato: Z.BarcodeFormat[r.getBarcodeFormat()] };
+      } catch (e) {} finally { leitor.reset(); }
+    }
+    return null;
   }
   function girar(canvas) {
     giro.width = canvas.height; giro.height = canvas.width;

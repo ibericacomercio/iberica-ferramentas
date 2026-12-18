@@ -309,7 +309,7 @@ a{color:var(--blue)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
-<script src="leitura.js?v=3"></script>
+<script src="leitura.js?v=4"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -525,11 +525,11 @@ a{color:var(--blue)}
     if (!ocupado && segurando && livre && video.readyState >= 2 && video.videoWidth) {
       ocupado = true;
       try {
-        // Um quadro sim, um não: a área inteira reduzida (acha o código em qualquer lugar) e só o miolo no tamanho real
+        // Um quadro sim, um não: a área inteira reduzida (acha o código em qualquer lugar) e a faixa do meio, na largura toda e no tamanho real
         // da câmera, sem reduzir, para o código pequeno ou de barras finas não perder nitidez (etiquetas de 18/12/2026).
         const vw = video.videoWidth, vh = video.videoHeight, perto = (vezQuadro++ % 2) === 1;
-        const cw = vw * (perto ? 0.6 : 0.85), ch = vh * (perto ? 0.6 : 0.8);
-        const k = Math.min(1, (perto ? 1600 : 1280) / Math.max(cw, ch));
+        const cw = vw * (perto ? 1 : 0.85), ch = vh * (perto ? 0.6 : 0.8);
+        const k = Math.min(1, (perto ? 2200 : 1280) / Math.max(cw, ch));
         quadro.width = Math.round(cw * k); quadro.height = Math.round(ch * k);
         ctx.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, quadro.width, quadro.height);
         const r = await window.lerQuadro(quadro);
