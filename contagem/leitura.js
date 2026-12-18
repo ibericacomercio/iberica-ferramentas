@@ -2,7 +2,7 @@
    Android (Chrome): usa o leitor do próprio navegador (BarcodeDetector), que é rápido e acha o código em
    qualquer posição. iPhone (Safari) e onde o navegador não tem leitor: usa a ZXing.
    Etiqueta da Ibérica: Code 39, só números, impresso na vertical. 5 primeiros dígitos = código do produto
-   (no COP com P na frente); o resto = lote (no COP com D na frente). */
+   (no COP com P na frente); o resto = número do lote, gravado sem a letra. */
 (function () {
   var FORMATOS_NATIVOS = ['code_39', 'code_128', 'ean_13', 'ean_8', 'itf'];
   var nativo = null;           // BarcodeDetector, quando existe e lê Code 39
@@ -99,6 +99,6 @@
   window.interpretarCodigo = function (texto) {
     var t = String(texto || '').replace(/\*/g, '').trim();
     if (!/^\d{6,}$/.test(t)) return { valido: false, bruto: t };
-    return { valido: true, bruto: t, produto: 'P' + t.slice(0, 5), lote: 'D' + t.slice(5) };
+    return { valido: true, bruto: t, produto: 'P' + t.slice(0, 5), lote: t.slice(5) };   // só os números: a letra do lote (C, D…) não vem no código de barras (Luis, 18/12/2026)
   };
 })();
