@@ -518,14 +518,18 @@ a{color:var(--blue)}
     if (focarAoSoltar && !$('painel').hidden) { focarAoSoltar = false; inQtd.blur(); inQtd.focus(); }
   }, true));
 
+  let vezQuadro = 0;
   async function laco() {
     if (!rodando) return;
     const livre = $('painel').hidden && $('detalhe').hidden && $('ajuda').hidden && !$('telaContagem').hidden;
     if (!ocupado && segurando && livre && video.readyState >= 2 && video.videoWidth) {
       ocupado = true;
       try {
-        const vw = video.videoWidth, vh = video.videoHeight, cw = vw * 0.85, ch = vh * 0.8;
-        const k = Math.min(1, 1280 / Math.max(cw, ch));
+        // Um quadro sim, um não: a área inteira reduzida (acha o código em qualquer lugar) e só o miolo no tamanho real
+        // da câmera, sem reduzir, para o código pequeno ou de barras finas não perder nitidez (etiquetas de 18/12/2026).
+        const vw = video.videoWidth, vh = video.videoHeight, perto = (vezQuadro++ % 2) === 1;
+        const cw = vw * (perto ? 0.6 : 0.85), ch = vh * (perto ? 0.6 : 0.8);
+        const k = Math.min(1, (perto ? 1600 : 1280) / Math.max(cw, ch));
         quadro.width = Math.round(cw * k); quadro.height = Math.round(ch * k);
         ctx.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, quadro.width, quadro.height);
         const r = await window.lerQuadro(quadro);
